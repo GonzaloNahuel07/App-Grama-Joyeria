@@ -9,19 +9,20 @@ export interface AppContextValue {
   publicMeta: PublicCatalogMeta;
   activeSeller: PartnerProfile | null;
   replenishmentAlertCount: number;
+  pendingOrdersCount: number;
   signInWithPassword: (email: string, password: string) => Promise<void>;
   signInLocalPartner: (sellerSlug: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshPublicMeta: () => Promise<void>;
   refreshSession: () => Promise<void>;
-  refreshReplenishmentCount: () => Promise<void>;
+  refreshBadgeCounts: () => Promise<void>;
   updateLocalSettingsCache: (settings: StoreSettings) => void;
 }
 
 export const AppContext = createContext<AppContextValue | null>(null);
 
 /**
- * Accesses global authentication, active seller attribution, alerts, and store settings state.
+ * Accesses global authentication, active seller attribution, badges, and store settings state.
  */
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
