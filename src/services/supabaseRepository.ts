@@ -1,10 +1,19 @@
 import { compressProductImage } from '../features/inventory/lib/imageCompression';
 import { slugifyText } from '../features/inventory/lib/inventoryUtils';
+import { EXPENSE_CATEGORY_LABELS } from '../features/operations/lib/operationsUtils';
+import { formatMoney } from '../shared/lib/money';
 import type {
   ActivityLog,
   AuthSession,
   Category,
   CreatedCatalogOrder,
+  Expense,
+  ExpenseCategory,
+  Order,
+  OrderItem,
+  OrderSource,
+  OrderStatus,
+  PartnerNote,
   PartnerProfile,
   PartnerRole,
   Product,
@@ -16,6 +25,8 @@ import type {
 import { supabase } from './supabaseClient';
 import type {
   CatalogOrderSubmitInput,
+  ExpenseCreateInput,
+  ManualSaleSubmitInput,
   PartnerUpdateInput,
   ProductSaveInput,
   PublicCatalogData,
@@ -96,6 +107,56 @@ interface PublicProductRow {
   retail_price_cents: number;
   stock_qty: number;
   min_stock_qty: number;
+}
+
+interface OrderItemRow {
+  id: string;
+  product_id: string | null;
+  product_name_snapshot: string;
+  qty: number;
+  unit_price_cents: number;
+  unit_cost_cents: number;
+}
+
+interface OrderRow {
+  id: string;
+  order_code: string;
+  source: OrderSource;
+  seller_slug: string;
+  assigned_profile_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  delivery_method: string;
+  delivery_address: string;
+  payment_method: string;
+  notes: string;
+  status: OrderStatus;
+  total_cents: number;
+  created_by: string | null;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  order_items?: OrderItemRow[];
+}
+
+interface ExpenseRow {
+  id: string;
+  category: ExpenseCategory;
+  description: string;
+  amount_cents: number;
+  expense_date: string;
+  created_by: string | null;
+  created_at: string;
+}
+
+interface PartnerNoteRow {
+  id: string;
+  author_id: string | null;
+  author_name: string;
+  message: string;
+  is_pinned: boolean;
+  created_at: string;
 }
 
 interface ActivityLogRow {
@@ -198,6 +259,50 @@ function mapProductRow(row: ProductRow): Product {
   };
 }
 
+function mapOrderRow(row: OrderRow): Order {
+  const items: OrderItem[] = (row.order_items ?? []).map((item) => ({
+    id: item.id,
+    productId: item.product_id,
+    productNameSnapshot: item.product_name_snapshot,
+    qty: item.qty,
+    unitPriceCents: item.unit_price_cents,
+    unitCostCents: item.unit_cost_cents,
+  }));
+
+  return {
+    id: row.id,
+    orderCode: row.order_code,
+    source: row.source,
+    sellerSlug: row.seller_slug,
+    assignedProfileId: row.assigned_profile_id,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    deliveryMethod: row.delivery_method,
+    deliveryAddress: row.delivery_address,
+    paymentMethod: row.payment_method,
+    notes: row.notes,
+    status: row.status,
+    totalCents: row.total_cents,
+    items,
+    createdBy: row.created_by,
+    confirmedBy: row.confirmed_by,
+    confirmedAt: row.confirmed_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapNoteRow(row: PartnerNoteRow): PartnerNote {
+  return {
+    id: row.id,
+    authorId: row.author_id,
+    authorName: row.author_name,
+    message: row.message,
+    isPinned: row.is_pinned,
+    createdAt: row.created_at,
+  };
+}
+
 function mapActivityRow(row: ActivityLogRow): ActivityLog {
   return {
     id: row.id,
@@ -227,6 +332,17 @@ async function logSupabaseActivity(
     entity_type: entityType,
     entity_id: entityId,
   });
+}
+
+async function fetchOrderById(orderId: string): Promise<Order> {
+  const client = getClient();
+  const { data, error } = await client
+    .from('orders')
+    .select('*, order_items(*)')
+    .eq('id', orderId)
+    .single<OrderRow>();
+  if (error) throw error;
+  return mapOrderRow(data);
 }
 
 /**
@@ -658,5 +774,206 @@ export const supabaseRepository: StoreRepository = {
       sellerName: rpcResult.seller_name,
       whatsappNumber: rpcResult.whatsapp_number,
     };
+  },
+
+  async getOrders(): Promise<Order[]> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('orders')
+      .select('*, order_items(*)')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return ((data ?? []) as OrderRow[]).map(mapOrderRow);
+  },
+
+  async confirmOrder(orderId: string): Promise<Order> {
+    const client = getClient();
+    const { error } = await client.rpc('confirm_order_and_deduct_stock', {
+      p_order_id: orderId,
+    });
+    if (error) throw error;
+    return fetchOrderById(orderId);
+  },
+
+  async markOrderDelivered(orderId: string): Promise<Order> {
+    const client = getClient();
+    const session = await this.getSession();
+    const { data, error } = await client
+      .from('orders')
+      .update({ status: 'delivered' })
+      .eq('id', orderId)
+      .eq('status', 'confirmed')
+      .select('*, order_items(*)')
+      .single<OrderRow>();
+    if (error) throw error;
+    const mapped = mapOrderRow(data);
+    await logSupabaseActivity(
+      session,
+      'order_delivered',
+      `Marcó ${mapped.orderCode} como entregado a ${mapped.customerName}`,
+      'order',
+      mapped.id,
+    );
+    return mapped;
+  },
+
+  async cancelOrder(orderId: string, reason = ''): Promise<Order> {
+    const client = getClient();
+    const { error } = await client.rpc('cancel_order_and_restore_stock', {
+      p_order_id: orderId,
+      p_reason: reason,
+    });
+    if (error) throw error;
+    return fetchOrderById(orderId);
+  },
+
+  async createManualSale(input: ManualSaleSubmitInput): Promise<Order> {
+    const client = getClient();
+    const { data, error } = await client.rpc('create_manual_sale', {
+      p_seller_slug: input.sellerSlug,
+      p_customer_name: input.customerName,
+      p_customer_phone: input.customerPhone,
+      p_delivery_method: input.deliveryMethod,
+      p_payment_method: input.paymentMethod,
+      p_notes: input.notes,
+      p_items: input.items.map((item) => ({
+        product_id: item.productId,
+        qty: item.qty,
+        unit_price_cents: item.unitPriceCents,
+      })),
+    });
+    if (error) throw error;
+    const createdRow = data as { id: string };
+    return fetchOrderById(createdRow.id);
+  },
+
+  async getExpenses(): Promise<Expense[]> {
+    const client = getClient();
+    const [{ data: expenseRows, error: expError }, partners] = await Promise.all([
+      client
+        .from('expenses')
+        .select('*')
+        .order('expense_date', { ascending: false })
+        .order('created_at', { ascending: false }),
+      this.getPartners(),
+    ]);
+    if (expError) throw expError;
+
+    const partnerMap = new Map(partners.map((p) => [p.id, p.fullName]));
+    return ((expenseRows ?? []) as ExpenseRow[]).map((row) => ({
+      id: row.id,
+      category: row.category,
+      description: row.description,
+      amountCents: row.amount_cents,
+      expenseDate: row.expense_date,
+      createdBy: row.created_by,
+      createdByName: row.created_by ? (partnerMap.get(row.created_by) ?? 'Socio') : 'Socio',
+      createdAt: row.created_at,
+    }));
+  },
+
+  async createExpense(input: ExpenseCreateInput): Promise<Expense> {
+    const client = getClient();
+    const session = await this.getSession();
+    const { data, error } = await client
+      .from('expenses')
+      .insert({
+        category: input.category,
+        description: input.description.trim(),
+        amount_cents: input.amountCents,
+        expense_date: input.expenseDate,
+        created_by: session?.partner.id ?? null,
+      })
+      .select('*')
+      .single<ExpenseRow>();
+    if (error) throw error;
+
+    await logSupabaseActivity(
+      session,
+      'expense_created',
+      `Registró gasto (${EXPENSE_CATEGORY_LABELS[data.category]}): ${data.description} (${formatMoney(data.amount_cents)})`,
+      'expense',
+      data.id,
+    );
+
+    return {
+      id: data.id,
+      category: data.category,
+      description: data.description,
+      amountCents: data.amount_cents,
+      expenseDate: data.expense_date,
+      createdBy: data.created_by,
+      createdByName: session?.partner.fullName ?? 'Socio',
+      createdAt: data.created_at,
+    };
+  },
+
+  async deleteExpense(expenseId: string): Promise<void> {
+    const client = getClient();
+    const session = await this.getSession();
+    const { data: target } = await client
+      .from('expenses')
+      .select('description, amount_cents')
+      .eq('id', expenseId)
+      .single<{ description: string; amount_cents: number }>();
+
+    const { error } = await client.from('expenses').delete().eq('id', expenseId);
+    if (error) throw error;
+
+    if (target) {
+      await logSupabaseActivity(
+        session,
+        'expense_deleted',
+        `Eliminó gasto "${target.description}" (${formatMoney(target.amount_cents)})`,
+        'expense',
+        expenseId,
+      );
+    }
+  },
+
+  async getPartnerNotes(): Promise<PartnerNote[]> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('partner_notes')
+      .select('*')
+      .order('is_pinned', { ascending: false })
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return ((data ?? []) as PartnerNoteRow[]).map(mapNoteRow);
+  },
+
+  async createPartnerNote(message: string, isPinned = false): Promise<PartnerNote> {
+    const client = getClient();
+    const session = await this.getSession();
+    const { data, error } = await client
+      .from('partner_notes')
+      .insert({
+        author_id: session?.partner.id ?? null,
+        author_name: session?.partner.fullName ?? 'Socio',
+        message: message.trim(),
+        is_pinned: isPinned,
+      })
+      .select('*')
+      .single<PartnerNoteRow>();
+    if (error) throw error;
+    return mapNoteRow(data);
+  },
+
+  async togglePinPartnerNote(noteId: string, isPinned: boolean): Promise<PartnerNote> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('partner_notes')
+      .update({ is_pinned: isPinned })
+      .eq('id', noteId)
+      .select('*')
+      .single<PartnerNoteRow>();
+    if (error) throw error;
+    return mapNoteRow(data);
+  },
+
+  async deletePartnerNote(noteId: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.from('partner_notes').delete().eq('id', noteId);
+    if (error) throw error;
   },
 };

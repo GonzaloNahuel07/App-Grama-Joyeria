@@ -1,12 +1,16 @@
 import { compressProductImage } from '../features/inventory/lib/imageCompression';
 import { slugifyText } from '../features/inventory/lib/inventoryUtils';
+import { EXPENSE_CATEGORY_LABELS } from '../features/operations/lib/operationsUtils';
+import { formatMoney } from '../shared/lib/money';
 import type {
   ActivityLog,
   AuthSession,
   Category,
   CreatedCatalogOrder,
+  Expense,
   Order,
   OrderItem,
+  PartnerNote,
   PartnerProfile,
   Product,
   ProductImage,
@@ -15,6 +19,8 @@ import type {
 } from '../shared/types/domain';
 import type {
   CatalogOrderSubmitInput,
+  ExpenseCreateInput,
+  ManualSaleSubmitInput,
   PartnerUpdateInput,
   ProductSaveInput,
   PublicCatalogData,
@@ -29,6 +35,8 @@ const STORAGE_KEYS = {
   categories: 'grama.local.categories.v2',
   products: 'grama.local.products.v2',
   orders: 'grama.local.orders.v2',
+  expenses: 'grama.local.expenses.v2',
+  notes: 'grama.local.notes.v2',
   activity: 'grama.local.activity.v2',
 } as const;
 
@@ -174,6 +182,93 @@ const DEFAULT_PRODUCTS: Product[] = [
   },
 ];
 
+const DEFAULT_ORDERS: Order[] = [
+  {
+    id: 'ord-seed-1',
+    orderCode: 'PED-DEMO01',
+    source: 'catalog',
+    sellerSlug: 'hermana',
+    assignedProfileId: 'local-hermana',
+    customerName: 'Camila R.',
+    customerPhone: '1155553322',
+    deliveryMethod: 'Envío por cadetería / moto',
+    deliveryAddress: 'Caballito, CABA',
+    paymentMethod: 'Transferencia',
+    notes: 'Envío de prueba desde catálogo',
+    status: 'pending',
+    totalCents: 1850000,
+    items: [
+      {
+        id: 'oi-seed-1',
+        productId: 'prod-anillo-regulable',
+        productNameSnapshot: 'Anillo Regulable Acero Blanco',
+        qty: 1,
+        unitPriceCents: 1850000,
+        unitCostCents: 920000,
+      },
+    ],
+    createdBy: null,
+    confirmedBy: null,
+    confirmedAt: null,
+    createdAt: SEED_TIMESTAMP,
+    updatedAt: SEED_TIMESTAMP,
+  },
+  {
+    id: 'ord-seed-2',
+    orderCode: 'VTA-DEMO02',
+    source: 'manual',
+    sellerSlug: 'nahuel',
+    assignedProfileId: 'local-nahuel',
+    customerName: 'Sofía M. (Instagram DM)',
+    customerPhone: '',
+    deliveryMethod: 'Retiro en punto de entrega',
+    deliveryAddress: '',
+    paymentMethod: 'Efectivo',
+    notes: 'Venta directa de ejemplo',
+    status: 'confirmed',
+    totalCents: 1290000,
+    items: [
+      {
+        id: 'oi-seed-2',
+        productId: 'prod-aros-argolla',
+        productNameSnapshot: 'Aros Argolla Acero Lisos',
+        qty: 1,
+        unitPriceCents: 1290000,
+        unitCostCents: 590000,
+      },
+    ],
+    createdBy: 'local-nahuel',
+    confirmedBy: 'local-nahuel',
+    confirmedAt: SEED_TIMESTAMP,
+    createdAt: SEED_TIMESTAMP,
+    updatedAt: SEED_TIMESTAMP,
+  },
+];
+
+const DEFAULT_EXPENSES: Expense[] = [
+  {
+    id: 'exp-seed-1',
+    category: 'inventory',
+    description: 'Compra inicial lote acero quirúrgico',
+    amountCents: 1850000,
+    expenseDate: '2026-11-26',
+    createdBy: 'local-nahuel',
+    createdByName: 'Nahuel',
+    createdAt: SEED_TIMESTAMP,
+  },
+];
+
+const DEFAULT_NOTES: PartnerNote[] = [
+  {
+    id: 'note-seed-1',
+    authorId: 'local-hermana',
+    authorName: 'Hermana',
+    message: 'Revisar reposición de Cadena Eslabones Acero antes del viernes.',
+    isPinned: true,
+    createdAt: SEED_TIMESTAMP,
+  },
+];
+
 const DEFAULT_ACTIVITY: ActivityLog[] = [
   {
     id: 'act-seed-1',
@@ -229,7 +324,15 @@ function loadProducts(): Product[] {
 }
 
 function loadOrders(): Order[] {
-  return readJson<Order[]>(STORAGE_KEYS.orders, []);
+  return readJson<Order[]>(STORAGE_KEYS.orders, DEFAULT_ORDERS);
+}
+
+function loadExpenses(): Expense[] {
+  return readJson<Expense[]>(STORAGE_KEYS.expenses, DEFAULT_EXPENSES);
+}
+
+function loadNotes(): PartnerNote[] {
+  return readJson<PartnerNote[]>(STORAGE_KEYS.notes, DEFAULT_NOTES);
 }
 
 function loadActivity(): ActivityLog[] {
@@ -243,7 +346,7 @@ function recordLocalActivity(entry: Omit<ActivityLog, 'id' | 'createdAt'>): void
     id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     createdAt: new Date().toISOString(),
   };
-  writeJson(STORAGE_KEYS.activity, [next, ...current].slice(0, 50));
+  writeJson(STORAGE_KEYS.activity, [next, ...current].slice(0, 60));
 }
 
 function getCurrentLocalActor(): PartnerProfile | null {
@@ -648,5 +751,350 @@ export const localRepository: StoreRepository = {
       sellerName: seller.fullName,
       whatsappNumber: seller.whatsappNumber,
     };
+  },
+
+  async getOrders(): Promise<Order[]> {
+    return loadOrders().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  async confirmOrder(orderId: string): Promise<Order> {
+    const actor = getCurrentLocalActor();
+    const orders = loadOrders();
+    const orderIdx = orders.findIndex((o) => o.id === orderId);
+    const currentOrder = orders[orderIdx];
+    if (orderIdx === -1 || !currentOrder) {
+      throw new Error('No se encontró el pedido.');
+    }
+    if (currentOrder.status !== 'pending') {
+      throw new Error('Solo se pueden confirmar pedidos pendientes.');
+    }
+
+    const products = loadProducts();
+    const nextProducts = [...products];
+
+    // Validate all items before applying any stock deduction
+    for (const item of currentOrder.items) {
+      if (!item.productId) continue;
+      const pIdx = nextProducts.findIndex((p) => p.id === item.productId);
+      const prod = nextProducts[pIdx];
+      if (!prod) {
+        throw new Error(
+          `El accesorio "${item.productNameSnapshot}" ya no existe en el inventario.`,
+        );
+      }
+      if (prod.stockQty < item.qty) {
+        throw new Error(
+          `Stock insuficiente para "${prod.name}": hay ${prod.stockQty} u. y el pedido requiere ${item.qty}.`,
+        );
+      }
+      nextProducts[pIdx] = {
+        ...prod,
+        stockQty: prod.stockQty - item.qty,
+        updatedBy: actor?.id ?? prod.updatedBy,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    const now = new Date().toISOString();
+    const updatedOrder: Order = {
+      ...currentOrder,
+      status: 'confirmed',
+      confirmedBy: actor?.id ?? null,
+      confirmedAt: now,
+      updatedAt: now,
+    };
+
+    const nextOrders = [...orders];
+    nextOrders[orderIdx] = updatedOrder;
+
+    writeJson(STORAGE_KEYS.products, nextProducts);
+    writeJson(STORAGE_KEYS.orders, nextOrders);
+
+    recordLocalActivity({
+      actorId: actor?.id ?? null,
+      actorName: actor?.fullName ?? 'Socio',
+      actionType: 'order_confirmed',
+      summary: `Confirmó pedido ${updatedOrder.orderCode} de ${updatedOrder.customerName} (${formatMoney(updatedOrder.totalCents)})`,
+      entityType: 'order',
+      entityId: updatedOrder.id,
+    });
+
+    return updatedOrder;
+  },
+
+  async markOrderDelivered(orderId: string): Promise<Order> {
+    const actor = getCurrentLocalActor();
+    const orders = loadOrders();
+    const orderIdx = orders.findIndex((o) => o.id === orderId);
+    const currentOrder = orders[orderIdx];
+    if (orderIdx === -1 || !currentOrder) {
+      throw new Error('No se encontró el pedido.');
+    }
+    if (currentOrder.status !== 'confirmed') {
+      throw new Error('Solo se pueden marcar como entregados pedidos confirmados.');
+    }
+
+    const updatedOrder: Order = {
+      ...currentOrder,
+      status: 'delivered',
+      updatedAt: new Date().toISOString(),
+    };
+    const nextOrders = [...orders];
+    nextOrders[orderIdx] = updatedOrder;
+    writeJson(STORAGE_KEYS.orders, nextOrders);
+
+    recordLocalActivity({
+      actorId: actor?.id ?? null,
+      actorName: actor?.fullName ?? 'Socio',
+      actionType: 'order_delivered',
+      summary: `Marcó ${updatedOrder.orderCode} como entregado a ${updatedOrder.customerName}`,
+      entityType: 'order',
+      entityId: updatedOrder.id,
+    });
+
+    return updatedOrder;
+  },
+
+  async cancelOrder(orderId: string, reason = ''): Promise<Order> {
+    const actor = getCurrentLocalActor();
+    const orders = loadOrders();
+    const orderIdx = orders.findIndex((o) => o.id === orderId);
+    const currentOrder = orders[orderIdx];
+    if (orderIdx === -1 || !currentOrder) {
+      throw new Error('No se encontró el pedido.');
+    }
+    if (currentOrder.status === 'cancelled') return currentOrder;
+
+    let restoredStock = false;
+    if (currentOrder.status === 'confirmed' || currentOrder.status === 'delivered') {
+      restoredStock = true;
+      const nextProducts = [...loadProducts()];
+      for (const item of currentOrder.items) {
+        if (!item.productId) continue;
+        const pIdx = nextProducts.findIndex((p) => p.id === item.productId);
+        const prod = nextProducts[pIdx];
+        if (prod) {
+          nextProducts[pIdx] = {
+            ...prod,
+            stockQty: prod.stockQty + item.qty,
+            updatedBy: actor?.id ?? prod.updatedBy,
+            updatedAt: new Date().toISOString(),
+          };
+        }
+      }
+      writeJson(STORAGE_KEYS.products, nextProducts);
+    }
+
+    const cleanReason = reason.trim();
+    const nextNotes = cleanReason
+      ? currentOrder.notes.trim()
+        ? `${currentOrder.notes.trim()}\nCancelado: ${cleanReason}`
+        : `Cancelado: ${cleanReason}`
+      : currentOrder.notes;
+
+    const updatedOrder: Order = {
+      ...currentOrder,
+      status: 'cancelled',
+      notes: nextNotes,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextOrders = [...orders];
+    nextOrders[orderIdx] = updatedOrder;
+    writeJson(STORAGE_KEYS.orders, nextOrders);
+
+    recordLocalActivity({
+      actorId: actor?.id ?? null,
+      actorName: actor?.fullName ?? 'Socio',
+      actionType: 'order_cancelled',
+      summary: restoredStock
+        ? `Anuló ${updatedOrder.orderCode} y devolvió unidades al stock`
+        : `Canceló el pedido pendiente ${updatedOrder.orderCode}`,
+      entityType: 'order',
+      entityId: updatedOrder.id,
+    });
+
+    return updatedOrder;
+  },
+
+  async createManualSale(input: ManualSaleSubmitInput): Promise<Order> {
+    if (input.items.length === 0) {
+      throw new Error('Agregá al menos un accesorio a la venta.');
+    }
+
+    const actor = getCurrentLocalActor();
+    const partners = loadPartners();
+    const seller = partners.find((p) => p.sellerSlug === input.sellerSlug) ?? actor;
+
+    const nextProducts = [...loadProducts()];
+    const orderItems: OrderItem[] = [];
+    let totalCents = 0;
+    const now = new Date().toISOString();
+
+    for (const item of input.items) {
+      const pIdx = nextProducts.findIndex((p) => p.id === item.productId);
+      const prod = nextProducts[pIdx];
+      if (!prod) {
+        throw new Error('Uno de los accesorios seleccionados ya no existe.');
+      }
+      if (prod.stockQty < item.qty) {
+        throw new Error(
+          `Stock insuficiente para "${prod.name}": disponible ${prod.stockQty}, requerido ${item.qty}.`,
+        );
+      }
+
+      nextProducts[pIdx] = {
+        ...prod,
+        stockQty: prod.stockQty - item.qty,
+        updatedBy: actor?.id ?? prod.updatedBy,
+        updatedAt: now,
+      };
+
+      orderItems.push({
+        id: `oi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        productId: prod.id,
+        productNameSnapshot: prod.name,
+        qty: item.qty,
+        unitPriceCents: item.unitPriceCents,
+        unitCostCents: prod.costCents,
+      });
+
+      totalCents += item.unitPriceCents * item.qty;
+    }
+
+    const orderId = `ord-${Date.now()}`;
+    const orderCode = `VTA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+    const newOrder: Order = {
+      id: orderId,
+      orderCode,
+      source: 'manual',
+      sellerSlug: seller?.sellerSlug ?? input.sellerSlug,
+      assignedProfileId: seller?.id ?? null,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      deliveryMethod: input.deliveryMethod.trim(),
+      deliveryAddress: '',
+      paymentMethod: input.paymentMethod.trim(),
+      notes: input.notes.trim(),
+      status: 'confirmed',
+      totalCents,
+      items: orderItems,
+      createdBy: actor?.id ?? null,
+      confirmedBy: actor?.id ?? null,
+      confirmedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    writeJson(STORAGE_KEYS.products, nextProducts);
+    writeJson(STORAGE_KEYS.orders, [newOrder, ...loadOrders()]);
+
+    recordLocalActivity({
+      actorId: actor?.id ?? null,
+      actorName: actor?.fullName ?? 'Socio',
+      actionType: 'manual_sale_created',
+      summary: `Registró venta directa ${orderCode} para ${newOrder.customerName} (${formatMoney(totalCents)})`,
+      entityType: 'order',
+      entityId: orderId,
+    });
+
+    return newOrder;
+  },
+
+  async getExpenses(): Promise<Expense[]> {
+    return loadExpenses().sort((a, b) => {
+      const dateCmp = b.expenseDate.localeCompare(a.expenseDate);
+      return dateCmp !== 0 ? dateCmp : b.createdAt.localeCompare(a.createdAt);
+    });
+  },
+
+  async createExpense(input: ExpenseCreateInput): Promise<Expense> {
+    const actor = getCurrentLocalActor();
+    const created: Expense = {
+      id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      category: input.category,
+      description: input.description.trim(),
+      amountCents: input.amountCents,
+      expenseDate: input.expenseDate,
+      createdBy: actor?.id ?? null,
+      createdByName: actor?.fullName ?? 'Socio',
+      createdAt: new Date().toISOString(),
+    };
+
+    writeJson(STORAGE_KEYS.expenses, [created, ...loadExpenses()]);
+
+    recordLocalActivity({
+      actorId: actor?.id ?? null,
+      actorName: actor?.fullName ?? 'Socio',
+      actionType: 'expense_created',
+      summary: `Registró gasto (${EXPENSE_CATEGORY_LABELS[created.category]}): ${created.description} (${formatMoney(created.amountCents)})`,
+      entityType: 'expense',
+      entityId: created.id,
+    });
+
+    return created;
+  },
+
+  async deleteExpense(expenseId: string): Promise<void> {
+    const actor = getCurrentLocalActor();
+    const expenses = loadExpenses();
+    const target = expenses.find((e) => e.id === expenseId);
+    if (!target) return;
+
+    writeJson(
+      STORAGE_KEYS.expenses,
+      expenses.filter((e) => e.id !== expenseId),
+    );
+
+    recordLocalActivity({
+      actorId: actor?.id ?? null,
+      actorName: actor?.fullName ?? 'Socio',
+      actionType: 'expense_deleted',
+      summary: `Eliminó gasto "${target.description}" (${formatMoney(target.amountCents)})`,
+      entityType: 'expense',
+      entityId: expenseId,
+    });
+  },
+
+  async getPartnerNotes(): Promise<PartnerNote[]> {
+    return loadNotes().sort((a, b) => {
+      if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  },
+
+  async createPartnerNote(message: string, isPinned = false): Promise<PartnerNote> {
+    const actor = getCurrentLocalActor();
+    const created: PartnerNote = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorId: actor?.id ?? null,
+      authorName: actor?.fullName ?? 'Socio',
+      message: message.trim(),
+      isPinned,
+      createdAt: new Date().toISOString(),
+    };
+    writeJson(STORAGE_KEYS.notes, [created, ...loadNotes()]);
+    return created;
+  },
+
+  async togglePinPartnerNote(noteId: string, isPinned: boolean): Promise<PartnerNote> {
+    const notes = loadNotes();
+    const idx = notes.findIndex((n) => n.id === noteId);
+    const current = notes[idx];
+    if (idx === -1 || !current) {
+      throw new Error('No se encontró la nota.');
+    }
+    const updated: PartnerNote = { ...current, isPinned };
+    const next = [...notes];
+    next[idx] = updated;
+    writeJson(STORAGE_KEYS.notes, next);
+    return updated;
+  },
+
+  async deletePartnerNote(noteId: string): Promise<void> {
+    writeJson(
+      STORAGE_KEYS.notes,
+      loadNotes().filter((n) => n.id !== noteId),
+    );
   },
 };
