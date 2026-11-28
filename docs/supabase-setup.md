@@ -7,6 +7,7 @@ La aplicación funciona de inmediato en **Modo Local** para pruebas en tu navega
    - [001_initial_schema.sql](../supabase/migrations/001_initial_schema.sql)
    - [002_seed_categories.sql](../supabase/migrations/002_seed_categories.sql)
    - [003_catalog_orders.sql](../supabase/migrations/003_catalog_orders.sql)
+   - [004_orders_sales_expenses.sql](../supabase/migrations/004_orders_sales_expenses.sql)
 3. En **Authentication → Users**, crea los usuarios de acceso (el tuyo y el de tu hermana) e inserta sus filas correspondientes en `public.profiles` usando sus `uuid` de usuario:
    ```sql
    insert into public.profiles (id, full_name, seller_slug, whatsapp_number, role)

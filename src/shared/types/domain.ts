@@ -139,6 +139,26 @@ export interface CreatedCatalogOrder {
   whatsappNumber: string;
 }
 
+export interface Expense {
+  id: string;
+  category: ExpenseCategory;
+  description: string;
+  amountCents: number;
+  expenseDate: string;
+  createdBy: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface PartnerNote {
+  id: string;
+  authorId: string | null;
+  authorName: string;
+  message: string;
+  isPinned: boolean;
+  createdAt: string;
+}
+
 export interface ActivityLog {
   id: string;
   actorId: string | null;
