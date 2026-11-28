@@ -36,7 +36,7 @@ const STATUS_FILTERS: Array<{ value: InventoryStatusFilter; label: string }> = [
  * Partner inventory, catalog editor, and controlled replenishment queue view.
  */
 export function AdminStockPage() {
-  const { refreshReplenishmentCount } = useApp();
+  const { refreshBadgeCounts } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'restock' ? 'restock' : 'inventory';
 
@@ -60,8 +60,8 @@ export function AdminStockPage() {
     ]);
     setProducts(loadedProducts);
     setCategories(loadedCategories);
-    await refreshReplenishmentCount();
-  }, [refreshReplenishmentCount]);
+    await refreshBadgeCounts();
+  }, [refreshBadgeCounts]);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +70,7 @@ export function AdminStockPage() {
         if (!active) return;
         setProducts(loadedProducts);
         setCategories(loadedCategories);
-        await refreshReplenishmentCount();
+        await refreshBadgeCounts();
       })
       .catch((error) => {
         if (!active) return;
@@ -86,7 +86,7 @@ export function AdminStockPage() {
     return () => {
       active = false;
     };
-  }, [refreshReplenishmentCount]);
+  }, [refreshBadgeCounts]);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat.name])),

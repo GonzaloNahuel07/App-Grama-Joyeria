@@ -31,18 +31,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [publicMeta, setPublicMeta] = useState<PublicCatalogMeta>(EMPTY_META);
   const [replenishmentAlertCount, setReplenishmentAlertCount] = useState(0);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
 
   const refreshPublicMeta = useCallback(async () => {
     const meta = await storeService.getPublicCatalogMeta();
     setPublicMeta(meta);
   }, []);
 
-  const refreshReplenishmentCount = useCallback(async () => {
+  const refreshBadgeCounts = useCallback(async () => {
     try {
-      const products = await storeService.getAdminProducts();
+      const [products, orders] = await Promise.all([
+        storeService.getAdminProducts(),
+        storeService.getOrders(),
+      ]);
       setReplenishmentAlertCount(getReplenishmentQueue(products).length);
+      setPendingOrdersCount(orders.filter((o) => o.status === 'pending').length);
     } catch {
       setReplenishmentAlertCount(0);
+      setPendingOrdersCount(0);
     }
   }, []);
 
@@ -50,11 +56,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const current = await storeService.getSession();
     setSession(current);
     if (current) {
-      await refreshReplenishmentCount();
+      await refreshBadgeCounts();
     } else {
       setReplenishmentAlertCount(0);
+      setPendingOrdersCount(0);
     }
-  }, [refreshReplenishmentCount]);
+  }, [refreshBadgeCounts]);
 
   useEffect(() => {
     let active = true;
@@ -64,9 +71,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSession(currentSession);
         setPublicMeta(meta);
         if (currentSession) {
-          const products = await storeService.getAdminProducts();
+          const [products, orders] = await Promise.all([
+            storeService.getAdminProducts(),
+            storeService.getOrders(),
+          ]);
           if (active) {
             setReplenishmentAlertCount(getReplenishmentQueue(products).length);
+            setPendingOrdersCount(orders.filter((o) => o.status === 'pending').length);
           }
         }
       })
@@ -104,24 +115,25 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       const nextSession = await storeService.signInWithPassword(email, password);
       setSession(nextSession);
-      await refreshReplenishmentCount();
+      await refreshBadgeCounts();
     },
-    [refreshReplenishmentCount],
+    [refreshBadgeCounts],
   );
 
   const signInLocalPartner = useCallback(
     async (sellerSlug: string) => {
       const nextSession = await storeService.signInLocalPartner(sellerSlug);
       setSession(nextSession);
-      await refreshReplenishmentCount();
+      await refreshBadgeCounts();
     },
-    [refreshReplenishmentCount],
+    [refreshBadgeCounts],
   );
 
   const signOut = useCallback(async () => {
     await storeService.signOut();
     setSession(null);
     setReplenishmentAlertCount(0);
+    setPendingOrdersCount(0);
   }, []);
 
   const updateLocalSettingsCache = useCallback((settings: StoreSettings) => {
@@ -136,12 +148,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       publicMeta,
       activeSeller,
       replenishmentAlertCount,
+      pendingOrdersCount,
       signInWithPassword,
       signInLocalPartner,
       signOut,
       refreshPublicMeta,
       refreshSession,
-      refreshReplenishmentCount,
+      refreshBadgeCounts,
       updateLocalSettingsCache,
     }),
     [
@@ -150,12 +163,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       publicMeta,
       activeSeller,
       replenishmentAlertCount,
+      pendingOrdersCount,
       signInWithPassword,
       signInLocalPartner,
       signOut,
       refreshPublicMeta,
       refreshSession,
-      refreshReplenishmentCount,
+      refreshBadgeCounts,
       updateLocalSettingsCache,
     ],
   );

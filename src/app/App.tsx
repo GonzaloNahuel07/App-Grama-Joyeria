@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminDashboardPage } from '../features/admin/pages/AdminDashboardPage';
-import { AdminOrdersPlaceholderPage } from '../features/admin/pages/AdminOrdersPlaceholderPage';
+import { AdminOrdersPage } from '../features/admin/pages/AdminOrdersPage';
 import { AdminSettingsPage } from '../features/admin/pages/AdminSettingsPage';
 import { AdminStockPage } from '../features/admin/pages/AdminStockPage';
 import { LoginPage } from '../features/auth/pages/LoginPage';
@@ -31,7 +31,7 @@ export function App() {
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboardPage />} />
             <Route path="stock" element={<AdminStockPage />} />
-            <Route path="pedidos" element={<AdminOrdersPlaceholderPage />} />
+            <Route path="pedidos" element={<AdminOrdersPage />} />
             <Route path="config" element={<AdminSettingsPage />} />
           </Route>
 

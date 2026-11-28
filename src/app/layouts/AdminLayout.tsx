@@ -50,7 +50,15 @@ function mobileTabClass({ isActive }: { isActive: boolean }): string {
  */
 export function AdminLayout() {
   const location = useLocation();
-  const { isAuthReady, session, mode, signOut, publicMeta, replenishmentAlertCount } = useApp();
+  const {
+    isAuthReady,
+    session,
+    mode,
+    signOut,
+    publicMeta,
+    replenishmentAlertCount,
+    pendingOrdersCount,
+  } = useApp();
   const [copied, setCopied] = useState(false);
 
   if (!isAuthReady) {
@@ -77,6 +85,16 @@ export function AdminLayout() {
     }
   }
 
+  function getNavBadge(to: string): { count: number; colorClass: string } | null {
+    if (to === '/admin/stock' && replenishmentAlertCount > 0) {
+      return { count: replenishmentAlertCount, colorClass: 'bg-danger text-brand-ink' };
+    }
+    if (to === '/admin/pedidos' && pendingOrdersCount > 0) {
+      return { count: pendingOrdersCount, colorClass: 'bg-warn text-brand-ink' };
+    }
+    return null;
+  }
+
   return (
     <div className="min-h-dvh flex bg-surface text-ink">
       {/* Desktop sidebar */}
@@ -95,16 +113,18 @@ export function AdminLayout() {
           <nav className="space-y-1" aria-label="Menú de administración">
             {ADMIN_NAV.map((item) => {
               const Icon = item.icon;
-              const showBadge = item.to === '/admin/stock' && replenishmentAlertCount > 0;
+              const badge = getNavBadge(item.to);
               return (
                 <NavLink key={item.to} to={item.to} end={item.end} className={sidebarLinkClass}>
                   <span className="flex items-center gap-2.5">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                     {item.label}
                   </span>
-                  {showBadge ? (
-                    <span className="rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-brand-ink">
-                      {replenishmentAlertCount}
+                  {badge ? (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-bold ${badge.colorClass}`}
+                    >
+                      {badge.count}
                     </span>
                   ) : null}
                 </NavLink>
@@ -214,14 +234,16 @@ export function AdminLayout() {
         >
           {ADMIN_NAV.map((item) => {
             const Icon = item.icon;
-            const showBadge = item.to === '/admin/stock' && replenishmentAlertCount > 0;
+            const badge = getNavBadge(item.to);
             return (
               <NavLink key={item.to} to={item.to} end={item.end} className={mobileTabClass}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 <span>{item.shortLabel}</span>
-                {showBadge ? (
-                  <span className="absolute top-1 right-4 rounded-full bg-danger px-1.5 py-0.5 text-xs font-bold leading-none text-brand-ink">
-                    {replenishmentAlertCount}
+                {badge ? (
+                  <span
+                    className={`absolute top-1 right-4 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${badge.colorClass}`}
+                  >
+                    {badge.count}
                   </span>
                 ) : null}
               </NavLink>

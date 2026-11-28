@@ -3,6 +3,10 @@ import type {
   AuthSession,
   Category,
   CreatedCatalogOrder,
+  Expense,
+  ExpenseCategory,
+  Order,
+  PartnerNote,
   PartnerProfile,
   Product,
   ProductImage,
@@ -53,6 +57,23 @@ export interface CatalogOrderSubmitInput {
   items: Array<{ productId: string; qty: number }>;
 }
 
+export interface ManualSaleSubmitInput {
+  sellerSlug: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryMethod: string;
+  paymentMethod: string;
+  notes: string;
+  items: Array<{ productId: string; qty: number; unitPriceCents: number }>;
+}
+
+export interface ExpenseCreateInput {
+  category: ExpenseCategory;
+  description: string;
+  amountCents: number;
+  expenseDate: string;
+}
+
 export interface StoreRepository {
   readonly mode: 'supabase' | 'local';
   getPublicCatalogMeta(): Promise<PublicCatalogMeta>;
@@ -79,4 +100,18 @@ export interface StoreRepository {
   // Block 3 — Public Storefront & WhatsApp Order Creation
   getPublicCatalog(): Promise<PublicCatalogData>;
   submitCatalogOrder(input: CatalogOrderSubmitInput): Promise<CreatedCatalogOrder>;
+
+  // Block 4 — Orders, Manual Sales, Expenses & Partner Coordination
+  getOrders(): Promise<Order[]>;
+  confirmOrder(orderId: string): Promise<Order>;
+  markOrderDelivered(orderId: string): Promise<Order>;
+  cancelOrder(orderId: string, reason?: string): Promise<Order>;
+  createManualSale(input: ManualSaleSubmitInput): Promise<Order>;
+  getExpenses(): Promise<Expense[]>;
+  createExpense(input: ExpenseCreateInput): Promise<Expense>;
+  deleteExpense(expenseId: string): Promise<void>;
+  getPartnerNotes(): Promise<PartnerNote[]>;
+  createPartnerNote(message: string, isPinned?: boolean): Promise<PartnerNote>;
+  togglePinPartnerNote(noteId: string, isPinned: boolean): Promise<PartnerNote>;
+  deletePartnerNote(noteId: string): Promise<void>;
 }
