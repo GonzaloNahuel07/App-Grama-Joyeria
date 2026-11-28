@@ -45,7 +45,7 @@ const DEFAULT_PARTNERS: PartnerProfile[] = [
     id: 'local-nahuel',
     fullName: 'Nahuel',
     sellerSlug: 'nahuel',
-    whatsappNumber: '5491100001111',
+    whatsappNumber: '5493815104284',
     role: 'owner',
     isActive: true,
   },
@@ -53,7 +53,7 @@ const DEFAULT_PARTNERS: PartnerProfile[] = [
     id: 'local-lourdes',
     fullName: 'Lourdes',
     sellerSlug: 'lourdes',
-    whatsappNumber: '5491100002222',
+    whatsappNumber: '5493815125590',
     role: 'partner',
     isActive: true,
   },
@@ -299,75 +299,92 @@ function ensureLourdesDefaultsInStorage(): void {
   migratedToLourdes = true;
   try {
     const markerKey = 'grama.local.lourdesMigrated.v1';
-    if (window.localStorage.getItem(markerKey)) return;
+    if (!window.localStorage.getItem(markerKey)) {
+      const partnersRaw = window.localStorage.getItem(STORAGE_KEYS.partners);
+      if (partnersRaw) {
+        const partners = JSON.parse(partnersRaw) as PartnerProfile[];
+        writeJson(
+          STORAGE_KEYS.partners,
+          partners.map((p) =>
+            p.id === 'local-hermana' || p.sellerSlug === 'hermana'
+              ? {
+                  ...p,
+                  id: p.id === 'local-hermana' ? 'local-lourdes' : p.id,
+                  fullName: p.fullName === 'Hermana' ? 'Lourdes' : p.fullName,
+                  sellerSlug: p.sellerSlug === 'hermana' ? 'lourdes' : p.sellerSlug,
+                }
+              : p,
+          ),
+        );
+      }
 
-    const partnersRaw = window.localStorage.getItem(STORAGE_KEYS.partners);
-    if (partnersRaw) {
-      const partners = JSON.parse(partnersRaw) as PartnerProfile[];
-      writeJson(
-        STORAGE_KEYS.partners,
-        partners.map((p) =>
-          p.id === 'local-hermana' || p.sellerSlug === 'hermana'
-            ? {
-                ...p,
-                id: p.id === 'local-hermana' ? 'local-lourdes' : p.id,
-                fullName: p.fullName === 'Hermana' ? 'Lourdes' : p.fullName,
-                sellerSlug: p.sellerSlug === 'hermana' ? 'lourdes' : p.sellerSlug,
-              }
-            : p,
-        ),
-      );
+      if (window.localStorage.getItem(STORAGE_KEYS.sessionSlug) === 'hermana') {
+        window.localStorage.setItem(STORAGE_KEYS.sessionSlug, 'lourdes');
+      }
+
+      const ordersRaw = window.localStorage.getItem(STORAGE_KEYS.orders);
+      if (ordersRaw) {
+        const orders = JSON.parse(ordersRaw) as Order[];
+        writeJson(
+          STORAGE_KEYS.orders,
+          orders.map((o) =>
+            o.sellerSlug === 'hermana'
+              ? {
+                  ...o,
+                  sellerSlug: 'lourdes',
+                  assignedProfileId:
+                    o.assignedProfileId === 'local-hermana' ? 'local-lourdes' : o.assignedProfileId,
+                }
+              : o,
+          ),
+        );
+      }
+
+      const notesRaw = window.localStorage.getItem(STORAGE_KEYS.notes);
+      if (notesRaw) {
+        const notes = JSON.parse(notesRaw) as PartnerNote[];
+        writeJson(
+          STORAGE_KEYS.notes,
+          notes.map((n) =>
+            n.authorId === 'local-hermana' || n.authorName === 'Hermana'
+              ? { ...n, authorId: 'local-lourdes', authorName: 'Lourdes' }
+              : n,
+          ),
+        );
+      }
+
+      const actRaw = window.localStorage.getItem(STORAGE_KEYS.activity);
+      if (actRaw) {
+        const act = JSON.parse(actRaw) as ActivityLog[];
+        writeJson(
+          STORAGE_KEYS.activity,
+          act.map((a) =>
+            a.actorId === 'local-hermana' || a.actorName === 'Hermana'
+              ? { ...a, actorId: 'local-lourdes', actorName: 'Lourdes' }
+              : a,
+          ),
+        );
+      }
+
+      window.localStorage.setItem(markerKey, '1');
     }
 
-    if (window.localStorage.getItem(STORAGE_KEYS.sessionSlug) === 'hermana') {
-      window.localStorage.setItem(STORAGE_KEYS.sessionSlug, 'lourdes');
+    const wpMarkerKey = 'grama.local.whatsappSeed.v1';
+    if (!window.localStorage.getItem(wpMarkerKey)) {
+      const partnersRaw = window.localStorage.getItem(STORAGE_KEYS.partners);
+      if (partnersRaw) {
+        const partners = JSON.parse(partnersRaw) as PartnerProfile[];
+        writeJson(
+          STORAGE_KEYS.partners,
+          partners.map((p) => {
+            if (p.sellerSlug === 'nahuel') return { ...p, whatsappNumber: '5493815104284' };
+            if (p.sellerSlug === 'lourdes') return { ...p, whatsappNumber: '5493815125590' };
+            return p;
+          }),
+        );
+      }
+      window.localStorage.setItem(wpMarkerKey, '1');
     }
-
-    const ordersRaw = window.localStorage.getItem(STORAGE_KEYS.orders);
-    if (ordersRaw) {
-      const orders = JSON.parse(ordersRaw) as Order[];
-      writeJson(
-        STORAGE_KEYS.orders,
-        orders.map((o) =>
-          o.sellerSlug === 'hermana'
-            ? {
-                ...o,
-                sellerSlug: 'lourdes',
-                assignedProfileId:
-                  o.assignedProfileId === 'local-hermana' ? 'local-lourdes' : o.assignedProfileId,
-              }
-            : o,
-        ),
-      );
-    }
-
-    const notesRaw = window.localStorage.getItem(STORAGE_KEYS.notes);
-    if (notesRaw) {
-      const notes = JSON.parse(notesRaw) as PartnerNote[];
-      writeJson(
-        STORAGE_KEYS.notes,
-        notes.map((n) =>
-          n.authorId === 'local-hermana' || n.authorName === 'Hermana'
-            ? { ...n, authorId: 'local-lourdes', authorName: 'Lourdes' }
-            : n,
-        ),
-      );
-    }
-
-    const actRaw = window.localStorage.getItem(STORAGE_KEYS.activity);
-    if (actRaw) {
-      const act = JSON.parse(actRaw) as ActivityLog[];
-      writeJson(
-        STORAGE_KEYS.activity,
-        act.map((a) =>
-          a.actorId === 'local-hermana' || a.actorName === 'Hermana'
-            ? { ...a, actorId: 'local-lourdes', actorName: 'Lourdes' }
-            : a,
-        ),
-      );
-    }
-
-    window.localStorage.setItem(markerKey, '1');
   } catch {
     // Ignore storage migration errors.
   }
