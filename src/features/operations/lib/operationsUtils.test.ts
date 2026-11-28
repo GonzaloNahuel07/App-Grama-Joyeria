@@ -42,7 +42,7 @@ const SAMPLE_ORDERS: Order[] = [
     id: 'o-2',
     orderCode: 'VTA-2002',
     source: 'manual',
-    sellerSlug: 'hermana',
+    sellerSlug: 'lourdes',
     assignedProfileId: 'p-2',
     customerName: 'Sofía M.',
     customerPhone: '',
@@ -88,7 +88,7 @@ const SAMPLE_EXPENSES: Expense[] = [
     amountCents: 350000,
     expenseDate: '2026-11-28',
     createdBy: 'p-2',
-    createdByName: 'Hermana',
+    createdByName: 'Lourdes',
     createdAt: '2026-11-28T09:00:00Z',
   },
 ];
@@ -124,7 +124,7 @@ describe('operationsUtils', () => {
     ).toEqual(['o-1']);
 
     expect(
-      filterExpenses(SAMPLE_EXPENSES, { category: 'packaging', query: 'hermana' }).map((e) => e.id),
+      filterExpenses(SAMPLE_EXPENSES, { category: 'packaging', query: 'lourdes' }).map((e) => e.id),
     ).toEqual(['e-2']);
   });
 });
