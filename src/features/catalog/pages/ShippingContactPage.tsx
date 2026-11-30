@@ -1,5 +1,6 @@
 import { AtSign, Mail, MessageCircle, Truck } from 'lucide-react';
 import { useApp } from '../../../app/providers/useApp';
+import { normalizeShippingMethods } from '../lib/checkoutOptions';
 import { buildWhatsAppUrl } from '../lib/sellerContext';
 
 /**
@@ -8,6 +9,7 @@ import { buildWhatsAppUrl } from '../lib/sellerContext';
 export function ShippingContactPage() {
   const { publicMeta, activeSeller } = useApp();
   const { settings } = publicMeta;
+  const deliveryMethods = normalizeShippingMethods(settings.shippingMethods);
 
   return (
     <div className="space-y-6">
@@ -18,8 +20,8 @@ export function ShippingContactPage() {
         </p>
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {settings.shippingMethods.map((method) => (
+      <section className="grid gap-3 sm:grid-cols-2">
+        {deliveryMethods.map((method) => (
           <article key={method.id} className="rounded-2xl border border-line bg-card p-4 space-y-2">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface border border-line text-ink">

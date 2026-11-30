@@ -69,9 +69,8 @@ values (
   1,
   'Grama Joyería',
   '[
-    {"id": "pickup", "title": "Retiro en punto de entrega", "description": "Sin costo, coordinando día y horario tras confirmar tu pedido."},
-    {"id": "courier", "title": "Envío por cadetería / moto", "description": "Entregas rápidas dentro de zona de cobertura."},
-    {"id": "mail", "title": "Correo a todo el país", "description": "Despacho con código de seguimiento y packaging protector."}
+    {"id": "pickup", "title": "Retiro en Lomas de Tafí", "description": "Sin costo, coordinando día y horario tras confirmar tu pedido."},
+    {"id": "courier", "title": "Uber Moto", "description": "Envío por moto a domicilio (el envío se abona en efectivo al llegar)."}
   ]'::jsonb
 )
 on conflict (id) do nothing;

@@ -279,3 +279,30 @@ $$;
 
 grant execute on function public.get_wholesale_catalog(text) to anon, authenticated;
 grant execute on function public.create_wholesale_order(text, text, text, text, text, text, text, text, jsonb) to anon, authenticated;
+
+-- 6. Actualizar modalidades de entrega por defecto (Lomas de Tafí + Uber Moto, sin Correo ni A coordinar)
+update public.store_settings
+set shipping_methods = coalesce((
+  select jsonb_agg(
+    case
+      when elem->>'id' = 'pickup' or elem->>'title' ilike '%retiro en punto%' then
+        jsonb_build_object(
+          'id', coalesce(elem->>'id', 'pickup'),
+          'title', 'Retiro en Lomas de Tafí',
+          'description', coalesce(elem->>'description', 'Sin costo, coordinando día y horario tras confirmar tu pedido.')
+        )
+      when elem->>'id' = 'courier' or elem->>'title' ilike '%cadeter%' then
+        jsonb_build_object(
+          'id', coalesce(elem->>'id', 'courier'),
+          'title', 'Uber Moto',
+          'description', 'Envío por moto a domicilio (el envío se abona en efectivo al llegar).'
+        )
+      else elem
+    end
+  )
+  from jsonb_array_elements(shipping_methods) as elem
+  where coalesce(elem->>'id', '') <> 'mail'
+    and coalesce(elem->>'title', '') not ilike '%correo%'
+    and coalesce(elem->>'title', '') not ilike '%coordinar%'
+), '[]'::jsonb)
+where id = 1;

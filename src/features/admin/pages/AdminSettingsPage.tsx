@@ -772,7 +772,7 @@ export function AdminSettingsPage() {
                 <input
                   type="text"
                   value={method.title}
-                  placeholder="Título (ej. Retiro en punto)"
+                  placeholder="Título (ej. Retiro en Lomas de Tafí)"
                   onChange={(e) => updateShippingField(method.id, 'title', e.target.value)}
                   className="rounded-lg border border-line bg-card px-3 py-2 text-xs font-semibold outline-none focus:border-brand"
                 />

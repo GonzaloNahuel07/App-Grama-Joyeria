@@ -1,3 +1,7 @@
+import {
+  DEFAULT_SHIPPING_METHODS,
+  normalizeShippingMethods,
+} from '../features/catalog/lib/checkoutOptions';
 import { resolveEffectiveUnitPrice } from '../features/catalog/lib/wholesaleUtils';
 import { compressProductImage } from '../features/inventory/lib/imageCompression';
 import { slugifyText } from '../features/inventory/lib/inventoryUtils';
@@ -68,23 +72,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   instagramHandle: '@gramajoyeria',
   contactEmail: '',
   defaultSellerSlug: 'nahuel',
-  shippingMethods: [
-    {
-      id: 'pickup',
-      title: 'Retiro en punto de entrega',
-      description: 'Sin costo, coordinando día y horario tras confirmar el pedido.',
-    },
-    {
-      id: 'courier',
-      title: 'Envío por cadetería / moto',
-      description: 'Entregas rápidas dentro de la zona de cobertura.',
-    },
-    {
-      id: 'mail',
-      title: 'Correo a todo el país',
-      description: 'Despacho con seguimiento y packaging protector.',
-    },
-  ],
+  shippingMethods: DEFAULT_SHIPPING_METHODS,
   wholesaleEnabled: true,
   wholesaleMinOrderCents: 3000000,
   brandTheme: 'neutral',
@@ -198,9 +186,9 @@ const DEFAULT_ORDERS: Order[] = [
     assignedProfileId: 'local-lourdes',
     customerName: 'Camila R.',
     customerPhone: '1155553322',
-    deliveryMethod: 'Envío por cadetería / moto',
-    deliveryAddress: 'Caballito, CABA',
-    paymentMethod: 'Transferencia',
+    deliveryMethod: 'Uber Moto',
+    deliveryAddress: 'Lomas de Tafí',
+    paymentMethod: 'Transferencia bancaria',
     notes: 'Envío de prueba desde catálogo',
     status: 'pending',
     totalCents: 1850000,
@@ -228,7 +216,7 @@ const DEFAULT_ORDERS: Order[] = [
     assignedProfileId: 'local-nahuel',
     customerName: 'Sofía M. (Instagram DM)',
     customerPhone: '',
-    deliveryMethod: 'Retiro en punto de entrega',
+    deliveryMethod: 'Retiro en Lomas de Tafí',
     deliveryAddress: '',
     paymentMethod: 'Efectivo',
     notes: 'Venta directa de ejemplo',
@@ -391,6 +379,22 @@ function ensureLourdesDefaultsInStorage(): void {
         );
       }
       window.localStorage.setItem(wpMarkerKey, '1');
+    }
+
+    const shippingMarkerKey = 'grama.local.shippingDeliveryV2.v1';
+    if (!window.localStorage.getItem(shippingMarkerKey)) {
+      const settingsRaw = window.localStorage.getItem(STORAGE_KEYS.settings);
+      if (settingsRaw) {
+        const parsedSettings = JSON.parse(settingsRaw) as Partial<StoreSettings>;
+        const nextMethods = normalizeShippingMethods(
+          Array.isArray(parsedSettings.shippingMethods) ? parsedSettings.shippingMethods : [],
+        );
+        writeJson(STORAGE_KEYS.settings, {
+          ...parsedSettings,
+          shippingMethods: nextMethods,
+        });
+      }
+      window.localStorage.setItem(shippingMarkerKey, '1');
     }
   } catch {
     // Ignore storage migration errors.
