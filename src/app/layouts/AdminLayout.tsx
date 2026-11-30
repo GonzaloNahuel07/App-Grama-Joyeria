@@ -207,7 +207,7 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handleCopyLink}
@@ -232,7 +232,7 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-10">
+        <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-5 pb-24 md:px-8 md:py-7 md:pb-10">
           <Outlet />
         </main>
 
