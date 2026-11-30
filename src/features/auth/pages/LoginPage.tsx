@@ -1,7 +1,8 @@
-import { ArrowLeft, Gem, Lock, UserCheck } from 'lucide-react';
+import { ArrowLeft, Lock, UserCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../../app/providers/useApp';
+import { BrandMark } from '../../../shared/components/BrandMark';
 
 /**
  * Partner authentication view supporting Supabase email/password and Local Demo partner login.
@@ -64,9 +65,11 @@ export function LoginPage() {
         <section className="rounded-2xl border border-line bg-card p-6 space-y-5 shadow-sm">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-brand-ink">
-                <Gem className="h-5 w-5" aria-hidden="true" />
-              </span>
+              <BrandMark
+                logoUrl={publicMeta.settings.brandLogoUrl}
+                businessName={publicMeta.settings.businessName}
+                sizeClass="h-10 w-10"
+              />
               <span
                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                   mode === 'supabase' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'

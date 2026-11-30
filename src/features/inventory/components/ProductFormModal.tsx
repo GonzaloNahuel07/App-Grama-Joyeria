@@ -476,7 +476,7 @@ export function ProductFormModal({
             />
           </div>
 
-          {/* Visibility & future wholesale pricing */}
+          {/* Visibility & wholesale pricing */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
               <input
@@ -493,7 +493,7 @@ export function ProductFormModal({
               onClick={() => setShowWholesale((prev) => !prev)}
               className="text-xs font-semibold text-muted underline hover:text-ink cursor-pointer"
             >
-              {showWholesale ? 'Ocultar campos mayoristas' : '+ Precio mayorista (futuro)'}
+              {showWholesale ? 'Ocultar campos mayoristas' : '+ Precio mayorista'}
             </button>
           </div>
 

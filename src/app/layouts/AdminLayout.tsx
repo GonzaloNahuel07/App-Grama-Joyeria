@@ -2,7 +2,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  Gem,
   LayoutDashboard,
   LogOut,
   Package,
@@ -12,6 +11,7 @@ import {
 import { useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { buildShareableCatalogUrl } from '../../features/catalog/lib/sellerContext';
+import { BrandMark } from '../../shared/components/BrandMark';
 import { useApp } from '../providers/useApp';
 
 const ADMIN_NAV = [
@@ -101,9 +101,10 @@ export function AdminLayout() {
       <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col md:justify-between border-r border-line bg-card p-4">
         <div className="space-y-6">
           <div className="flex items-center gap-2.5 px-1">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink">
-              <Gem className="h-4 w-4" aria-hidden="true" />
-            </span>
+            <BrandMark
+              logoUrl={publicMeta.settings.brandLogoUrl}
+              businessName={publicMeta.settings.businessName}
+            />
             <div className="min-w-0">
               <div className="truncate text-sm font-bold">{publicMeta.settings.businessName}</div>
               <div className="truncate text-xs text-muted">Hola, {session.partner.fullName}</div>
@@ -185,17 +186,24 @@ export function AdminLayout() {
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-line bg-card/95 px-4 py-3 backdrop-blur md:hidden">
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold">{publicMeta.settings.businessName}</div>
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <span className="truncate">Sesión: {session.partner.fullName}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                  mode === 'supabase' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'
-                }`}
-              >
-                {mode === 'supabase' ? 'Nube' : 'Local'}
-              </span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark
+              logoUrl={publicMeta.settings.brandLogoUrl}
+              businessName={publicMeta.settings.businessName}
+              sizeClass="h-8 w-8"
+            />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">{publicMeta.settings.businessName}</div>
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <span className="truncate">Sesión: {session.partner.fullName}</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                    mode === 'supabase' ? 'bg-ok-soft text-ok' : 'bg-warn-soft text-warn'
+                  }`}
+                >
+                  {mode === 'supabase' ? 'Nube' : 'Local'}
+                </span>
+              </div>
             </div>
           </div>
 

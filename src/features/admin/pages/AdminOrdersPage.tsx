@@ -539,7 +539,11 @@ export function AdminOrdersPage() {
                             {ORDER_STATUS_LABELS[order.status]}
                           </span>
                           <span className="rounded-full border border-line bg-surface px-2 py-0.5 text-xs text-muted">
-                            {order.source === 'catalog' ? 'Catálogo' : 'Venta directa'}
+                            {order.source === 'catalog'
+                              ? 'Catálogo'
+                              : order.source === 'wholesale'
+                                ? 'Mayorista'
+                                : 'Venta directa'}
                           </span>
                         </div>
                         <h2 className="text-sm font-bold">
