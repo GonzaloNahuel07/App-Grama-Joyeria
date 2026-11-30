@@ -193,7 +193,7 @@ export function WholesaleCatalogPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90 cursor-pointer"
+              className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90 cursor-pointer"
             >
               {isLoading ? 'Verificando...' : 'Ingresar a lista mayorista'}
             </button>
@@ -243,7 +243,7 @@ export function WholesaleCatalogPage() {
             setUnlockedCode(null);
             setWholesaleAccessCode(null);
           }}
-          className="self-start rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink cursor-pointer"
+          className="inline-flex min-h-[40px] w-full sm:w-auto items-center justify-center self-start rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-muted hover:text-ink cursor-pointer"
         >
           Salir de modo mayorista
         </button>
@@ -265,11 +265,11 @@ export function WholesaleCatalogPage() {
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap">
           <button
             type="button"
             onClick={() => setSelectedCategory('all')}
-            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+            className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               selectedCategory === 'all'
                 ? 'border-brand bg-brand text-brand-ink'
                 : 'border-line bg-card text-ink hover:bg-line/40'
@@ -282,7 +282,7 @@ export function WholesaleCatalogPage() {
               key={cat.id}
               type="button"
               onClick={() => setSelectedCategory(cat.id)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 selectedCategory === cat.id
                   ? 'border-brand bg-brand text-brand-ink'
                   : 'border-line bg-card text-ink hover:bg-line/40'
@@ -356,8 +356,8 @@ export function WholesaleCatalogPage() {
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-line/70 pt-2">
-                  <div className="flex items-baseline justify-between gap-1">
+                <div className="space-y-2 border-t border-line/70 pt-2">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       {hasSpecialPrice && product.wholesalePriceCents !== null ? (
                         <>
@@ -379,12 +379,12 @@ export function WholesaleCatalogPage() {
                       type="button"
                       disabled={!canAddMore}
                       onClick={() => addProduct(product, firstAddQty)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-brand px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[38px] w-full sm:w-auto items-center justify-center gap-1 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-ink transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
                     >
                       {inCartQty > 0 ? (
                         <>
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{inCartQty}</span>
+                          <span>{inCartQty} en pedido</span>
                         </>
                       ) : (
                         <>
@@ -403,7 +403,7 @@ export function WholesaleCatalogPage() {
 
       {/* Wholesale cart summary bar */}
       {items.length > 0 ? (
-        <div className="rounded-2xl border border-brand/25 bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-brand/25 bg-card p-4 flex flex-col items-stretch sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5 text-xs">
             <div className="font-bold text-ink">
               Total mayorista: {formatMoney(wholesaleSummary.wholesaleTotalCents)}{' '}
@@ -425,7 +425,7 @@ export function WholesaleCatalogPage() {
 
           <Link
             to="/pedido?modo=mayorista"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90"
+            className="inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             Finalizar pedido mayorista

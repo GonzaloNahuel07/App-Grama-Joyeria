@@ -61,7 +61,7 @@ export function ProductDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-line p-1.5 text-muted hover:text-ink cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line text-muted hover:text-ink cursor-pointer"
             aria-label="Cerrar detalle"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -151,7 +151,7 @@ export function ProductDetailModal({
                     href={consultUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90"
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
                     Consultar reposición a {activeSeller?.fullName}
@@ -170,7 +170,7 @@ export function ProductDetailModal({
                     <button
                       type="button"
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
-                      className="rounded-lg border border-line bg-surface p-1.5 text-ink cursor-pointer"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-ink cursor-pointer"
                       aria-label="Disminuir cantidad"
                     >
                       <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -179,7 +179,7 @@ export function ProductDetailModal({
                     <button
                       type="button"
                       onClick={() => setQty((q) => Math.min(remainingAvailable, q + 1))}
-                      className="rounded-lg border border-line bg-surface p-1.5 text-ink cursor-pointer"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-ink cursor-pointer"
                       aria-label="Aumentar cantidad"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -193,7 +193,7 @@ export function ProductDetailModal({
                     onAddToCart(product, qty);
                     onClose();
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-xs font-semibold text-brand-ink hover:opacity-90 cursor-pointer"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-xs font-semibold text-brand-ink hover:opacity-90 cursor-pointer"
                 >
                   <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                   Agregar al pedido · {formatMoney(product.retailPriceCents * qty)}

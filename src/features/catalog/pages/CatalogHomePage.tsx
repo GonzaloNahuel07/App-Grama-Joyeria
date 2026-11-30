@@ -99,21 +99,21 @@ export function CatalogHomePage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:items-center">
           {whatsappConsultUrl ? (
             <a
               href={whatsappConsultUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-brand-ink transition hover:opacity-90"
+              className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-brand-ink transition hover:opacity-90"
             >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              Consultar a {activeSeller?.fullName}
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Consultar a {activeSeller?.fullName}</span>
             </a>
           ) : null}
           <Link
             to="/envios"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:bg-line/40"
+            className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-line/40"
           >
             Envíos y entregas
           </Link>
@@ -148,11 +148,15 @@ export function CatalogHomePage() {
           </label>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categorías">
+        <div
+          className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap"
+          role="group"
+          aria-label="Categorías"
+        >
           <button
             type="button"
             onClick={() => setSelectedCategory('all')}
-            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+            className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
               selectedCategory === 'all'
                 ? 'border-brand bg-brand text-brand-ink'
                 : 'border-line bg-card text-ink hover:bg-line/40'
@@ -165,7 +169,7 @@ export function CatalogHomePage() {
               key={category.id}
               type="button"
               onClick={() => setSelectedCategory(category.id)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 selectedCategory === category.id
                   ? 'border-brand bg-brand text-brand-ink'
                   : 'border-line bg-card text-ink hover:bg-line/40'
@@ -257,7 +261,7 @@ export function CatalogHomePage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-line/70">
+                <div className="flex flex-col gap-2 pt-2 border-t border-line/70 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-sm font-bold text-ink">
                     {formatMoney(product.retailPriceCents)}
                   </span>
@@ -266,7 +270,7 @@ export function CatalogHomePage() {
                     <button
                       type="button"
                       onClick={() => setDetailProduct(product)}
-                      className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-muted hover:text-ink cursor-pointer"
+                      className="inline-flex min-h-[38px] w-full sm:w-auto items-center justify-center rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink cursor-pointer"
                     >
                       Ver
                     </button>
@@ -275,12 +279,12 @@ export function CatalogHomePage() {
                       type="button"
                       disabled={!canAddMore}
                       onClick={() => addProduct(product, 1)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-brand px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[38px] w-full sm:w-auto items-center justify-center gap-1 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-ink transition hover:opacity-90 disabled:opacity-50 cursor-pointer"
                     >
                       {inCartQty > 0 ? (
                         <>
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{inCartQty}</span>
+                          <span>{inCartQty} en pedido</span>
                         </>
                       ) : (
                         <>
@@ -299,7 +303,7 @@ export function CatalogHomePage() {
 
       {/* Quick checkout callout when cart has items */}
       {itemCount > 0 ? (
-        <div className="rounded-2xl border border-brand/20 bg-card p-3.5 flex items-center justify-between gap-3">
+        <div className="rounded-2xl border border-brand/20 bg-card p-3.5 flex flex-col items-stretch sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs">
             <strong className="text-ink">
               {itemCount} {itemCount === 1 ? 'accesorio' : 'accesorios'} en tu pedido
@@ -308,9 +312,9 @@ export function CatalogHomePage() {
           </div>
           <Link
             to="/pedido"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-brand-ink hover:opacity-90"
+            className="inline-flex min-h-[42px] w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-brand-ink hover:opacity-90"
           >
-            <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             Finalizar pedido
           </Link>
         </div>

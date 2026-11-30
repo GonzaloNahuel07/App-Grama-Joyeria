@@ -40,8 +40,8 @@ function sidebarLinkClass({ isActive }: { isActive: boolean }): string {
 }
 
 function mobileTabClass({ isActive }: { isActive: boolean }): string {
-  return `relative flex flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium transition ${
-    isActive ? 'text-ink font-semibold' : 'text-muted'
+  return `relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition ${
+    isActive ? 'bg-brand/5 text-ink font-semibold' : 'text-muted'
   }`;
 }
 
@@ -211,7 +211,7 @@ export function AdminLayout() {
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold cursor-pointer"
               title="Copiar mi link del catálogo"
             >
               {copied ? (
@@ -224,7 +224,7 @@ export function AdminLayout() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="inline-flex items-center justify-center rounded-lg border border-line bg-surface p-1.5 text-muted hover:text-ink cursor-pointer"
+              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-line bg-surface text-muted hover:text-ink cursor-pointer"
               aria-label="Cerrar sesión"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -245,15 +245,17 @@ export function AdminLayout() {
             const badge = getNavBadge(item.to);
             return (
               <NavLink key={item.to} to={item.to} end={item.end} className={mobileTabClass}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
+                <span className="relative inline-flex">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {badge ? (
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${badge.colorClass}`}
+                    >
+                      {badge.count}
+                    </span>
+                  ) : null}
+                </span>
                 <span>{item.shortLabel}</span>
-                {badge ? (
-                  <span
-                    className={`absolute top-1 right-4 rounded-full px-1.5 py-0.5 text-xs font-bold leading-none ${badge.colorClass}`}
-                  >
-                    {badge.count}
-                  </span>
-                ) : null}
               </NavLink>
             );
           })}
