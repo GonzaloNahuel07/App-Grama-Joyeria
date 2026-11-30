@@ -1,8 +1,10 @@
+import type { BrandThemeId } from '../lib/brandThemes';
+
 export type PartnerRole = 'owner' | 'partner';
 
 export type OrderStatus = 'pending' | 'confirmed' | 'delivered' | 'cancelled';
 
-export type OrderSource = 'catalog' | 'manual';
+export type OrderSource = 'catalog' | 'manual' | 'wholesale';
 
 export type ExpenseCategory = 'inventory' | 'packaging' | 'shipping' | 'marketing' | 'other';
 
@@ -31,6 +33,9 @@ export interface StoreSettings {
   shippingMethods: ShippingMethodInfo[];
   wholesaleEnabled: boolean;
   wholesaleMinOrderCents: number;
+  brandTheme: BrandThemeId;
+  brandTagline: string;
+  brandLogoUrl: string;
 }
 
 export interface AuthSession {
@@ -90,10 +95,17 @@ export interface PublicCatalogProduct {
   images: ProductImage[];
 }
 
+export interface WholesaleCatalogProduct extends PublicCatalogProduct {
+  wholesalePriceCents: number | null;
+  wholesaleMinQty: number | null;
+}
+
 export interface CartItem {
   productId: string;
   name: string;
   retailPriceCents: number;
+  wholesalePriceCents?: number | null;
+  wholesaleMinQty?: number | null;
   maxStockQty: number;
   imageUrl: string | null;
   qty: number;

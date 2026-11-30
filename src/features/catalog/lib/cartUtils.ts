@@ -1,12 +1,19 @@
 import { formatMoney } from '../../../shared/lib/money';
-import type { CartItem, PublicCatalogProduct } from '../../../shared/types/domain';
+import type {
+  CartItem,
+  PublicCatalogProduct,
+  WholesaleCatalogProduct,
+} from '../../../shared/types/domain';
+
+type AddableProduct = PublicCatalogProduct &
+  Partial<Pick<WholesaleCatalogProduct, 'wholesalePriceCents' | 'wholesaleMinQty'>>;
 
 /**
- * Adds a quantity of a public catalog product into the cart without exceeding available stock.
+ * Adds a quantity of a catalog product into the cart without exceeding available stock.
  */
 export function addProductToCart(
   items: CartItem[],
-  product: PublicCatalogProduct,
+  product: AddableProduct,
   qtyToAdd = 1,
 ): CartItem[] {
   if (product.stockQty <= 0 || qtyToAdd <= 0) return items;
@@ -19,6 +26,8 @@ export function addProductToCart(
         productId: product.id,
         name: product.name,
         retailPriceCents: product.retailPriceCents,
+        wholesalePriceCents: product.wholesalePriceCents ?? null,
+        wholesaleMinQty: product.wholesaleMinQty ?? null,
         maxStockQty: product.stockQty,
         imageUrl: product.images[0]?.publicUrl ?? null,
         qty: Math.min(qtyToAdd, product.stockQty),
@@ -31,6 +40,8 @@ export function addProductToCart(
       ? {
           ...item,
           retailPriceCents: product.retailPriceCents,
+          wholesalePriceCents: product.wholesalePriceCents ?? item.wholesalePriceCents ?? null,
+          wholesaleMinQty: product.wholesaleMinQty ?? item.wholesaleMinQty ?? null,
           maxStockQty: product.stockQty,
           imageUrl: product.images[0]?.publicUrl ?? item.imageUrl,
           qty: Math.min(item.qty + qtyToAdd, product.stockQty),
@@ -61,10 +72,10 @@ export function updateCartQuantity(
 /**
  * Filters public storefront products by query, category, and stock availability.
  */
-export function filterPublicProducts(
-  products: PublicCatalogProduct[],
+export function filterPublicProducts<T extends PublicCatalogProduct>(
+  products: T[],
   filters: { query: string; categoryId: string; onlyInStock: boolean },
-): PublicCatalogProduct[] {
+): T[] {
   const query = filters.query.trim().toLowerCase();
 
   return products.filter((product) => {
@@ -84,7 +95,7 @@ export function filterPublicProducts(
 }
 
 /**
- * Computes item count and total amount in integer cents for the cart.
+ * Computes item count and retail total amount in integer cents for the cart.
  */
 export function calculateCartTotals(items: CartItem[]): { itemCount: number; totalCents: number } {
   return items.reduce(
