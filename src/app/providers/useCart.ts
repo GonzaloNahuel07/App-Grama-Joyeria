@@ -1,11 +1,19 @@
 import { createContext, useContext } from 'react';
-import type { CartItem, PublicCatalogProduct } from '../../shared/types/domain';
+import type {
+  CartItem,
+  PublicCatalogProduct,
+  WholesaleCatalogProduct,
+} from '../../shared/types/domain';
+
+type AddableProduct = PublicCatalogProduct | WholesaleCatalogProduct;
 
 export interface CartContextValue {
   items: CartItem[];
   itemCount: number;
   totalCents: number;
-  addProduct: (product: PublicCatalogProduct, qty?: number) => void;
+  wholesaleAccessCode: string | null;
+  setWholesaleAccessCode: (code: string | null) => void;
+  addProduct: (product: AddableProduct, qty?: number) => void;
   setItemQty: (productId: string, qty: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
@@ -14,7 +22,7 @@ export interface CartContextValue {
 export const CartContext = createContext<CartContextValue | null>(null);
 
 /**
- * Accesses the customer's persisted catalog order cart.
+ * Accesses the customer's persisted catalog order cart and wholesale session code.
  */
 export function useCart(): CartContextValue {
   const ctx = useContext(CartContext);

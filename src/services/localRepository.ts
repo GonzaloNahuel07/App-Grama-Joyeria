@@ -1,3 +1,4 @@
+import { resolveEffectiveUnitPrice } from '../features/catalog/lib/wholesaleUtils';
 import { compressProductImage } from '../features/inventory/lib/imageCompression';
 import { slugifyText } from '../features/inventory/lib/inventoryUtils';
 import { EXPENSE_CATEGORY_LABELS } from '../features/operations/lib/operationsUtils';
@@ -16,6 +17,7 @@ import type {
   ProductImage,
   PublicCatalogProduct,
   StoreSettings,
+  WholesaleCatalogProduct,
 } from '../shared/types/domain';
 import type {
   CatalogOrderSubmitInput,
@@ -26,11 +28,13 @@ import type {
   PublicCatalogData,
   PublicCatalogMeta,
   StoreRepository,
+  WholesaleCatalogData,
 } from './storeRepository';
 
 const STORAGE_KEYS = {
   partners: 'grama.local.partners.v2',
   settings: 'grama.local.settings.v2',
+  wholesaleCode: 'grama.local.wholesaleCode.v1',
   sessionSlug: 'grama.local.sessionSlug.v2',
   categories: 'grama.local.categories.v2',
   products: 'grama.local.products.v2',
@@ -81,8 +85,11 @@ const DEFAULT_SETTINGS: StoreSettings = {
       description: 'Despacho con seguimiento y packaging protector.',
     },
   ],
-  wholesaleEnabled: false,
-  wholesaleMinOrderCents: 0,
+  wholesaleEnabled: true,
+  wholesaleMinOrderCents: 3000000,
+  brandTheme: 'neutral',
+  brandTagline: 'Accesorios de diseño',
+  brandLogoUrl: '',
 };
 
 const DEFAULT_CATEGORIES: Category[] = [
@@ -127,8 +134,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     categoryId: 'cat-cadenas',
     costCents: 1180000,
     retailPriceCents: 2450000,
-    wholesalePriceCents: null,
-    wholesaleMinQty: null,
+    wholesalePriceCents: 1950000,
+    wholesaleMinQty: 2,
     stockQty: 2,
     minStockQty: 4,
     isActive: true,
@@ -148,8 +155,8 @@ const DEFAULT_PRODUCTS: Product[] = [
     categoryId: 'cat-aros',
     costCents: 590000,
     retailPriceCents: 1290000,
-    wholesalePriceCents: null,
-    wholesaleMinQty: null,
+    wholesalePriceCents: 990000,
+    wholesaleMinQty: 3,
     stockQty: 9,
     minStockQty: 3,
     isActive: true,
@@ -411,7 +418,18 @@ function loadPartners(): PartnerProfile[] {
 }
 
 function loadSettings(): StoreSettings {
-  return readJson<StoreSettings>(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+  const stored = readJson<Partial<StoreSettings>>(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+  return {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    shippingMethods: stored.shippingMethods ?? DEFAULT_SETTINGS.shippingMethods,
+  };
+}
+
+function loadWholesaleCode(): string {
+  ensureLourdesDefaultsInStorage();
+  const raw = window.localStorage.getItem(STORAGE_KEYS.wholesaleCode);
+  return raw === null ? 'GRAMA-MAYOR' : raw;
 }
 
 function loadCategories(): Category[] {
@@ -1196,5 +1214,160 @@ export const localRepository: StoreRepository = {
       STORAGE_KEYS.notes,
       loadNotes().filter((n) => n.id !== noteId),
     );
+  },
+
+  async getWholesaleAdminCode(): Promise<string> {
+    return loadWholesaleCode();
+  },
+
+  async updateWholesaleAdminCode(accessCode: string): Promise<void> {
+    window.localStorage.setItem(STORAGE_KEYS.wholesaleCode, accessCode.trim());
+  },
+
+  async uploadBrandLogo(file: File): Promise<string> {
+    const compressed = await compressProductImage(file);
+    return compressed.dataUrl;
+  },
+
+  async getWholesaleCatalog(accessCode: string): Promise<WholesaleCatalogData> {
+    const settings = loadSettings();
+    if (!settings.wholesaleEnabled) {
+      throw new Error('La sección mayorista no está habilitada en este momento.');
+    }
+
+    const expected = loadWholesaleCode().trim().toUpperCase();
+    if (expected.length > 0 && accessCode.trim().toUpperCase() !== expected) {
+      throw new Error('Código de acceso mayorista incorrecto.');
+    }
+
+    const categories = loadCategories()
+      .filter((c) => c.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const products: WholesaleCatalogProduct[] = loadProducts()
+      .filter((p) => p.isActive)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        description: p.description,
+        materialDetails: p.materialDetails,
+        categoryId: p.categoryId,
+        retailPriceCents: p.retailPriceCents,
+        wholesalePriceCents: p.wholesalePriceCents,
+        wholesaleMinQty: p.wholesaleMinQty,
+        stockQty: p.stockQty,
+        minStockQty: p.minStockQty,
+        images: p.images,
+      }));
+
+    return { categories, products };
+  },
+
+  async submitWholesaleOrder(
+    input: CatalogOrderSubmitInput & { accessCode: string },
+  ): Promise<CreatedCatalogOrder> {
+    if (input.items.length === 0) {
+      throw new Error('Tu pedido mayorista está vacío.');
+    }
+
+    const settings = loadSettings();
+    if (!settings.wholesaleEnabled) {
+      throw new Error('La sección mayorista no está habilitada.');
+    }
+
+    const expected = loadWholesaleCode().trim().toUpperCase();
+    if (expected.length > 0 && input.accessCode.trim().toUpperCase() !== expected) {
+      throw new Error('Código de acceso mayorista inválido.');
+    }
+
+    const partners = loadPartners().filter((p) => p.isActive);
+    const seller =
+      partners.find((p) => p.sellerSlug === input.sellerSlug) ??
+      partners.find((p) => p.sellerSlug === settings.defaultSellerSlug) ??
+      partners[0];
+
+    if (!seller) {
+      throw new Error('No hay vendedores configurados para recibir el pedido.');
+    }
+
+    const products = loadProducts();
+    const orderItems: OrderItem[] = [];
+    let totalCents = 0;
+
+    for (const reqItem of input.items) {
+      const product = products.find((p) => p.id === reqItem.productId && p.isActive);
+      if (!product) {
+        throw new Error('Uno de los accesorios seleccionados ya no está disponible.');
+      }
+      if (product.stockQty < reqItem.qty) {
+        throw new Error(
+          `Stock insuficiente para "${product.name}". Disponible: ${product.stockQty}.`,
+        );
+      }
+
+      const { unitPriceCents } = resolveEffectiveUnitPrice(product, reqItem.qty, true);
+      orderItems.push({
+        id: `oi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        productId: product.id,
+        productNameSnapshot: product.name,
+        qty: reqItem.qty,
+        unitPriceCents,
+        unitCostCents: product.costCents,
+      });
+      totalCents += unitPriceCents * reqItem.qty;
+    }
+
+    if (totalCents < settings.wholesaleMinOrderCents) {
+      throw new Error(
+        `El pedido no alcanza el mínimo mayorista de ${formatMoney(settings.wholesaleMinOrderCents)}.`,
+      );
+    }
+
+    const orderId = `ord-${Date.now()}`;
+    const orderCode = `MAY-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const now = new Date().toISOString();
+
+    const newOrder: Order = {
+      id: orderId,
+      orderCode,
+      source: 'wholesale',
+      sellerSlug: seller.sellerSlug,
+      assignedProfileId: seller.id,
+      customerName: input.customerName.trim(),
+      customerPhone: input.customerPhone.trim(),
+      deliveryMethod: input.deliveryMethod.trim(),
+      deliveryAddress: input.deliveryAddress.trim(),
+      paymentMethod: input.paymentMethod.trim(),
+      notes: input.notes.trim(),
+      status: 'pending',
+      totalCents,
+      items: orderItems,
+      createdBy: null,
+      confirmedBy: null,
+      confirmedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    writeJson(STORAGE_KEYS.orders, [newOrder, ...loadOrders()]);
+
+    recordLocalActivity({
+      actorId: seller.id,
+      actorName: seller.fullName,
+      actionType: 'wholesale_order_created',
+      summary: `Nuevo pedido mayorista ${orderCode} de ${newOrder.customerName} (${seller.fullName})`,
+      entityType: 'order',
+      entityId: orderId,
+    });
+
+    return {
+      orderId,
+      orderCode,
+      totalCents,
+      sellerSlug: seller.sellerSlug,
+      sellerName: seller.fullName,
+      whatsappNumber: seller.whatsappNumber,
+    };
   },
 };

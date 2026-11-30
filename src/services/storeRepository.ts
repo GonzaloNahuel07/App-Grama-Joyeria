@@ -12,6 +12,7 @@ import type {
   ProductImage,
   PublicCatalogProduct,
   StoreSettings,
+  WholesaleCatalogProduct,
 } from '../shared/types/domain';
 
 export interface PartnerUpdateInput {
@@ -44,6 +45,11 @@ export interface PublicCatalogMeta {
 export interface PublicCatalogData {
   categories: Category[];
   products: PublicCatalogProduct[];
+}
+
+export interface WholesaleCatalogData {
+  categories: Category[];
+  products: WholesaleCatalogProduct[];
 }
 
 export interface CatalogOrderSubmitInput {
@@ -114,4 +120,13 @@ export interface StoreRepository {
   createPartnerNote(message: string, isPinned?: boolean): Promise<PartnerNote>;
   togglePinPartnerNote(noteId: string, isPinned: boolean): Promise<PartnerNote>;
   deletePartnerNote(noteId: string): Promise<void>;
+
+  // Block 6 — Wholesale Section & Brand Visual Identity
+  getWholesaleAdminCode(): Promise<string>;
+  updateWholesaleAdminCode(accessCode: string): Promise<void>;
+  uploadBrandLogo(file: File): Promise<string>;
+  getWholesaleCatalog(accessCode: string): Promise<WholesaleCatalogData>;
+  submitWholesaleOrder(
+    input: CatalogOrderSubmitInput & { accessCode: string },
+  ): Promise<CreatedCatalogOrder>;
 }

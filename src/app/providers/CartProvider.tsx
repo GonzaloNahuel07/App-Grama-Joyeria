@@ -4,10 +4,15 @@ import {
   calculateCartTotals,
   updateCartQuantity,
 } from '../../features/catalog/lib/cartUtils';
-import type { CartItem, PublicCatalogProduct } from '../../shared/types/domain';
+import type {
+  CartItem,
+  PublicCatalogProduct,
+  WholesaleCatalogProduct,
+} from '../../shared/types/domain';
 import { CartContext, type CartContextValue } from './useCart';
 
 const CART_STORAGE_KEY = 'grama.public.cart.v1';
+const WHOLESALE_CODE_KEY = 'grama.wholesale.code.v1';
 
 function readInitialCart(): CartItem[] {
   try {
@@ -20,8 +25,20 @@ function readInitialCart(): CartItem[] {
   }
 }
 
+function readInitialWholesaleCode(): string | null {
+  try {
+    const raw = window.sessionStorage.getItem(WHOLESALE_CODE_KEY);
+    return raw && raw.trim().length > 0 ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>(readInitialCart);
+  const [wholesaleAccessCode, setWholesaleCodeState] = useState<string | null>(
+    readInitialWholesaleCode,
+  );
 
   useEffect(() => {
     try {
@@ -31,9 +48,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items]);
 
-  const addProduct = useCallback((product: PublicCatalogProduct, qty = 1) => {
-    setItems((prev) => addProductToCart(prev, product, qty));
+  const setWholesaleAccessCode = useCallback((code: string | null) => {
+    const clean = code ? code.trim() : null;
+    setWholesaleCodeState(clean && clean.length > 0 ? clean : null);
+    try {
+      if (clean && clean.length > 0) {
+        window.sessionStorage.setItem(WHOLESALE_CODE_KEY, clean);
+      } else {
+        window.sessionStorage.removeItem(WHOLESALE_CODE_KEY);
+      }
+    } catch {
+      // Ignore storage unavailability.
+    }
   }, []);
+
+  const addProduct = useCallback(
+    (product: PublicCatalogProduct | WholesaleCatalogProduct, qty = 1) => {
+      setItems((prev) => addProductToCart(prev, product, qty));
+    },
+    [],
+  );
 
   const setItemQty = useCallback((productId: string, qty: number) => {
     setItems((prev) => updateCartQuantity(prev, productId, qty));
@@ -54,12 +88,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
       items,
       itemCount: totals.itemCount,
       totalCents: totals.totalCents,
+      wholesaleAccessCode,
+      setWholesaleAccessCode,
       addProduct,
       setItemQty,
       removeItem,
       clearCart,
     }),
-    [items, totals.itemCount, totals.totalCents, addProduct, setItemQty, removeItem, clearCart],
+    [
+      items,
+      totals.itemCount,
+      totals.totalCents,
+      wholesaleAccessCode,
+      setWholesaleAccessCode,
+      addProduct,
+      setItemQty,
+      removeItem,
+      clearCart,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

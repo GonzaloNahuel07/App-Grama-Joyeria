@@ -9,6 +9,7 @@ import {
 import { getReplenishmentQueue } from '../../features/inventory/lib/inventoryUtils';
 import { storeService } from '../../services';
 import type { PublicCatalogMeta } from '../../services/storeRepository';
+import { applyBrandTheme } from '../../shared/lib/brandThemes';
 import type { AuthSession, StoreSettings } from '../../shared/types/domain';
 import { AppContext, type AppContextValue } from './useApp';
 
@@ -22,6 +23,9 @@ const EMPTY_META: PublicCatalogMeta = {
     shippingMethods: [],
     wholesaleEnabled: false,
     wholesaleMinOrderCents: 0,
+    brandTheme: 'neutral',
+    brandTagline: 'Accesorios de diseño',
+    brandLogoUrl: '',
   },
 };
 
@@ -92,6 +96,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    applyBrandTheme(publicMeta.settings.brandTheme);
+  }, [publicMeta.settings.brandTheme]);
 
   useEffect(() => {
     const querySlug = parseSellerSlugFromSearch(location.search);

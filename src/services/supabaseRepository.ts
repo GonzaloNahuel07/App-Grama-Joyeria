@@ -1,6 +1,7 @@
 import { compressProductImage } from '../features/inventory/lib/imageCompression';
 import { slugifyText } from '../features/inventory/lib/inventoryUtils';
 import { EXPENSE_CATEGORY_LABELS } from '../features/operations/lib/operationsUtils';
+import type { BrandThemeId } from '../shared/lib/brandThemes';
 import { formatMoney } from '../shared/lib/money';
 import type {
   ActivityLog,
@@ -21,6 +22,7 @@ import type {
   PublicCatalogProduct,
   ShippingMethodInfo,
   StoreSettings,
+  WholesaleCatalogProduct,
 } from '../shared/types/domain';
 import { supabase } from './supabaseClient';
 import type {
@@ -32,6 +34,7 @@ import type {
   PublicCatalogData,
   PublicCatalogMeta,
   StoreRepository,
+  WholesaleCatalogData,
 } from './storeRepository';
 
 interface ProfileRow {
@@ -57,6 +60,9 @@ interface StoreSettingsRow {
   shipping_methods: ShippingMethodInfo[];
   wholesale_enabled: boolean;
   wholesale_min_order_cents: number;
+  brand_theme?: BrandThemeId;
+  brand_tagline?: string;
+  brand_logo_url?: string;
 }
 
 interface CategoryRow {
@@ -208,6 +214,9 @@ function mapSettingsRow(row: StoreSettingsRow): StoreSettings {
     shippingMethods: Array.isArray(row.shipping_methods) ? row.shipping_methods : [],
     wholesaleEnabled: row.wholesale_enabled,
     wholesaleMinOrderCents: row.wholesale_min_order_cents,
+    brandTheme: row.brand_theme ?? 'neutral',
+    brandTagline: row.brand_tagline ?? '',
+    brandLogoUrl: row.brand_logo_url ?? '',
   };
 }
 
@@ -478,6 +487,9 @@ export const supabaseRepository: StoreRepository = {
         shipping_methods: patch.shippingMethods,
         wholesale_enabled: patch.wholesaleEnabled,
         wholesale_min_order_cents: patch.wholesaleMinOrderCents,
+        brand_theme: patch.brandTheme,
+        brand_tagline: patch.brandTagline.trim(),
+        brand_logo_url: patch.brandLogoUrl.trim(),
         updated_by: session?.partner.id ?? null,
       })
       .eq('id', 1)
@@ -975,5 +987,127 @@ export const supabaseRepository: StoreRepository = {
     const client = getClient();
     const { error } = await client.from('partner_notes').delete().eq('id', noteId);
     if (error) throw error;
+  },
+
+  async getWholesaleAdminCode(): Promise<string> {
+    const client = getClient();
+    const { data, error } = await client
+      .from('wholesale_config')
+      .select('access_code')
+      .eq('id', 1)
+      .single<{ access_code: string }>();
+    if (error) throw error;
+    return data.access_code;
+  },
+
+  async updateWholesaleAdminCode(accessCode: string): Promise<void> {
+    const client = getClient();
+    const session = await this.getSession();
+    const { error } = await client
+      .from('wholesale_config')
+      .update({
+        access_code: accessCode.trim(),
+        updated_by: session?.partner.id ?? null,
+      })
+      .eq('id', 1);
+    if (error) throw error;
+  },
+
+  async uploadBrandLogo(file: File): Promise<string> {
+    const client = getClient();
+    const compressed = await compressProductImage(file);
+    const storagePath = `brand/logo-${Date.now()}.${compressed.extension}`;
+    const { error } = await client.storage
+      .from(PRODUCT_IMAGES_BUCKET)
+      .upload(storagePath, compressed.blob, {
+        contentType: compressed.extension === 'webp' ? 'image/webp' : 'image/jpeg',
+        upsert: false,
+      });
+    if (error) throw error;
+
+    const {
+      data: { publicUrl },
+    } = client.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(storagePath);
+    return publicUrl;
+  },
+
+  async getWholesaleCatalog(accessCode: string): Promise<WholesaleCatalogData> {
+    const client = getClient();
+    const [{ data: categoryRows, error: catError }, { data: rpcData, error: rpcError }] =
+      await Promise.all([
+        client
+          .from('categories')
+          .select('id, name, slug, sort_order, is_active')
+          .eq('is_active', true)
+          .order('sort_order', { ascending: true }),
+        client.rpc('get_wholesale_catalog', { p_access_code: accessCode }),
+      ]);
+
+    if (catError) throw catError;
+    if (rpcError) throw rpcError;
+
+    const rawProducts = ((rpcData as { products?: Array<Record<string, unknown>> } | null)
+      ?.products ?? []) as Array<{
+      id: string;
+      name: string;
+      slug: string;
+      description: string;
+      material_details: string;
+      category_id: string | null;
+      retail_price_cents: number;
+      wholesale_price_cents: number | null;
+      wholesale_min_qty: number | null;
+      stock_qty: number;
+      min_stock_qty: number;
+      images: ProductImageRow[];
+    }>;
+
+    const products: WholesaleCatalogProduct[] = rawProducts.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      materialDetails: row.material_details,
+      categoryId: row.category_id,
+      retailPriceCents: row.retail_price_cents,
+      wholesalePriceCents: row.wholesale_price_cents,
+      wholesaleMinQty: row.wholesale_min_qty,
+      stockQty: row.stock_qty,
+      minStockQty: row.min_stock_qty,
+      images: (row.images ?? []).map(mapImageRow),
+    }));
+
+    return {
+      categories: ((categoryRows ?? []) as CategoryRow[]).map(mapCategoryRow),
+      products,
+    };
+  },
+
+  async submitWholesaleOrder(
+    input: CatalogOrderSubmitInput & { accessCode: string },
+  ): Promise<CreatedCatalogOrder> {
+    const client = getClient();
+    const { data, error } = await client.rpc('create_wholesale_order', {
+      p_access_code: input.accessCode,
+      p_seller_slug: input.sellerSlug,
+      p_customer_name: input.customerName,
+      p_customer_phone: input.customerPhone,
+      p_delivery_method: input.deliveryMethod,
+      p_delivery_address: input.deliveryAddress,
+      p_payment_method: input.paymentMethod,
+      p_notes: input.notes,
+      p_items: input.items.map((item) => ({ product_id: item.productId, qty: item.qty })),
+    });
+    if (error) throw error;
+
+    const rpcResult = data as CreateOrderRpcResult;
+    return {
+      orderId: rpcResult.order_id,
+      orderCode: rpcResult.order_code,
+      totalCents: rpcResult.total_cents,
+      sellerSlug: rpcResult.seller_slug,
+      sellerName: rpcResult.seller_name,
+      whatsappNumber: rpcResult.whatsapp_number,
+    };
   },
 };
