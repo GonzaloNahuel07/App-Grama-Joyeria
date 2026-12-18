@@ -129,8 +129,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const signInLocalPartner = useCallback(
-    async (sellerSlug: string) => {
-      const nextSession = await storeService.signInLocalPartner(sellerSlug);
+    async (sellerSlug: string, accessPin: string) => {
+      const nextSession = await storeService.signInLocalPartner(sellerSlug, accessPin);
       setSession(nextSession);
       await refreshBadgeCounts();
     },

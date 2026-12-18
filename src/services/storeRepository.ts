@@ -85,7 +85,8 @@ export interface StoreRepository {
   getPublicCatalogMeta(): Promise<PublicCatalogMeta>;
   getSession(): Promise<AuthSession | null>;
   signInWithPassword(email: string, password: string): Promise<AuthSession>;
-  signInLocalPartner(sellerSlug: string): Promise<AuthSession>;
+  signInLocalPartner(sellerSlug: string, accessPin: string): Promise<AuthSession>;
+  updateLocalAccessPin(nextPin: string): Promise<void>;
   signOut(): Promise<void>;
   getPartners(): Promise<PartnerProfile[]>;
   updatePartner(partnerId: string, patch: PartnerUpdateInput): Promise<PartnerProfile>;

@@ -1,4 +1,4 @@
-import { Check, Copy, Lock, Palette, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { Check, Copy, Lock, Palette, Plus, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { z } from 'zod';
 import { useApp } from '../../../app/providers/useApp';
@@ -53,7 +53,8 @@ const settingsSchema = z.object({
  * Partner profile, WhatsApp routing link, wholesale settings, and editable visual identity view.
  */
 export function AdminSettingsPage() {
-  const { publicMeta, refreshPublicMeta, refreshSession, updateLocalSettingsCache } = useApp();
+  const { mode, publicMeta, refreshPublicMeta, refreshSession, updateLocalSettingsCache } =
+    useApp();
 
   const [partners, setPartners] = useState<PartnerProfile[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(publicMeta.settings);
@@ -61,6 +62,9 @@ export function AdminSettingsPage() {
   const [wholesaleMinOrderInput, setWholesaleMinOrderInput] = useState(() =>
     String(fromCents(publicMeta.settings.wholesaleMinOrderCents)),
   );
+  const [newLocalPin, setNewLocalPin] = useState('');
+  const [confirmLocalPin, setConfirmLocalPin] = useState('');
+  const [isSavingLocalPin, setIsSavingLocalPin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [savingPartnerId, setSavingPartnerId] = useState<string | null>(null);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
@@ -335,6 +339,45 @@ export function AdminSettingsPage() {
       });
     } finally {
       setIsSavingSettings(false);
+    }
+  }
+
+  async function handleUpdateLocalPin(event: FormEvent) {
+    event.preventDefault();
+    setFeedback(null);
+
+    if (newLocalPin.trim().length < 6) {
+      setFeedback({
+        type: 'err',
+        text: 'La clave de acceso local debe tener al menos 6 caracteres.',
+      });
+      return;
+    }
+
+    if (newLocalPin.trim() !== confirmLocalPin.trim()) {
+      setFeedback({
+        type: 'err',
+        text: 'Las claves ingresadas no coinciden.',
+      });
+      return;
+    }
+
+    setIsSavingLocalPin(true);
+    try {
+      await storeService.updateLocalAccessPin(newLocalPin);
+      setNewLocalPin('');
+      setConfirmLocalPin('');
+      setFeedback({
+        type: 'ok',
+        text: 'Clave de acceso local actualizada correctamente.',
+      });
+    } catch (error) {
+      setFeedback({
+        type: 'err',
+        text: error instanceof Error ? error.message : 'No pudimos actualizar la clave local.',
+      });
+    } finally {
+      setIsSavingLocalPin(false);
     }
   }
 
@@ -806,6 +849,65 @@ export function AdminSettingsPage() {
           {isSavingSettings ? 'Guardando...' : 'Guardar configuración de tienda'}
         </button>
       </form>
+
+      {mode === 'local' ? (
+        <form
+          onSubmit={handleUpdateLocalPin}
+          className="min-w-0 rounded-2xl border border-line bg-card p-4 sm:p-5 space-y-4"
+        >
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              Clave de acceso al panel (Modo Local)
+            </h2>
+            <p className="text-xs text-muted">
+              Cambiá la clave solicitada al ingresar como Nahuel o Lourdes mientras trabajen en modo
+              local.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1">
+              <label htmlFor="local-pin-new" className="block text-xs font-semibold">
+                Nueva clave (mínimo 6 caracteres)
+              </label>
+              <input
+                id="local-pin-new"
+                type="password"
+                autoComplete="new-password"
+                value={newLocalPin}
+                onChange={(e) => setNewLocalPin(e.target.value)}
+                placeholder="••••••••"
+                className="w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm sm:py-2 sm:text-xs outline-none focus:border-brand"
+              />
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <label htmlFor="local-pin-confirm" className="block text-xs font-semibold">
+                Confirmar nueva clave
+              </label>
+              <input
+                id="local-pin-confirm"
+                type="password"
+                autoComplete="new-password"
+                value={confirmLocalPin}
+                onChange={(e) => setConfirmLocalPin(e.target.value)}
+                placeholder="••••••••"
+                className="w-full min-w-0 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm sm:py-2 sm:text-xs outline-none focus:border-brand"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSavingLocalPin}
+            className="inline-flex min-h-[42px] sm:min-h-0 w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-semibold text-brand-ink hover:opacity-90 disabled:opacity-60 cursor-pointer"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {isSavingLocalPin ? 'Actualizando clave...' : 'Actualizar clave de acceso'}
+          </button>
+        </form>
+      ) : null}
     </div>
   );
 }

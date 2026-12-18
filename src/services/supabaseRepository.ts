@@ -430,6 +430,10 @@ export const supabaseRepository: StoreRepository = {
     throw new Error('El acceso rápido local no está habilitado cuando Supabase está conectado.');
   },
 
+  async updateLocalAccessPin(): Promise<void> {
+    throw new Error('Las contraseñas se administran desde Supabase Auth.');
+  },
+
   async signOut(): Promise<void> {
     const client = getClient();
     const { error } = await client.auth.signOut();

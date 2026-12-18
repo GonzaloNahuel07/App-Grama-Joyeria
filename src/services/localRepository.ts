@@ -1,3 +1,4 @@
+import { hashLocalPasscode } from '../features/auth/lib/localAuthSecurity';
 import {
   DEFAULT_SHIPPING_METHODS,
   normalizeShippingMethods,
@@ -40,6 +41,7 @@ const STORAGE_KEYS = {
   settings: 'grama.local.settings.v2',
   wholesaleCode: 'grama.local.wholesaleCode.v1',
   sessionSlug: 'grama.local.sessionSlug.v2',
+  partnerPinHash: 'grama.local.partnerPinHash.v1',
   categories: 'grama.local.categories.v2',
   products: 'grama.local.products.v2',
   orders: 'grama.local.orders.v2',
@@ -47,6 +49,8 @@ const STORAGE_KEYS = {
   notes: 'grama.local.notes.v2',
   activity: 'grama.local.activity.v2',
 } as const;
+
+const DEFAULT_LOCAL_ACCESS_PASSCODE = 'Grama2026!';
 
 const DEFAULT_PARTNERS: PartnerProfile[] = [
   {
@@ -88,204 +92,15 @@ const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat-conjuntos', name: 'Conjuntos', slug: 'conjuntos', sortOrder: 5, isActive: true },
 ];
 
-const SEED_TIMESTAMP = '2026-11-26T15:00:00.000Z';
+const DEFAULT_PRODUCTS: Product[] = [];
 
-const DEFAULT_PRODUCTS: Product[] = [
-  {
-    id: 'prod-anillo-regulable',
-    sku: 'AN-001',
-    name: 'Anillo Regulable Acero Blanco',
-    slug: 'anillo-regulable-acero-blanco',
-    description: 'Diseño moderno regulable y liviano, ideal para uso diario o regalo.',
-    materialDetails: 'Acero blanco · Talle regulable · Aplique cristal strass',
-    categoryId: 'cat-anillos',
-    costCents: 920000,
-    retailPriceCents: 1850000,
-    wholesalePriceCents: 1450000,
-    wholesaleMinQty: 3,
-    stockQty: 6,
-    minStockQty: 3,
-    isActive: true,
-    images: [],
-    createdBy: 'local-nahuel',
-    updatedBy: 'local-nahuel',
-    createdAt: SEED_TIMESTAMP,
-    updatedAt: SEED_TIMESTAMP,
-  },
-  {
-    id: 'prod-cadena-eslabones',
-    sku: 'CAD-014',
-    name: 'Cadena Eslabones Acero',
-    slug: 'cadena-eslabones-acero',
-    description: 'Cadena versátil de eslabones finos resistente al agua.',
-    materialDetails: 'Acero quirúrgico · Largo 45cm · Cierre mosquetón',
-    categoryId: 'cat-cadenas',
-    costCents: 1180000,
-    retailPriceCents: 2450000,
-    wholesalePriceCents: 1950000,
-    wholesaleMinQty: 2,
-    stockQty: 2,
-    minStockQty: 4,
-    isActive: true,
-    images: [],
-    createdBy: 'local-lourdes',
-    updatedBy: 'local-lourdes',
-    createdAt: SEED_TIMESTAMP,
-    updatedAt: SEED_TIMESTAMP,
-  },
-  {
-    id: 'prod-aros-argolla',
-    sku: 'AR-008',
-    name: 'Aros Argolla Acero Lisos',
-    slug: 'aros-argolla-acero-lisos',
-    description: 'Argollas livianas de 18mm con cierre clic seguro.',
-    materialDetails: 'Acero quirúrgico hipoalergénico · Diámetro 18mm',
-    categoryId: 'cat-aros',
-    costCents: 590000,
-    retailPriceCents: 1290000,
-    wholesalePriceCents: 990000,
-    wholesaleMinQty: 3,
-    stockQty: 9,
-    minStockQty: 3,
-    isActive: true,
-    images: [],
-    createdBy: 'local-nahuel',
-    updatedBy: 'local-nahuel',
-    createdAt: SEED_TIMESTAMP,
-    updatedAt: SEED_TIMESTAMP,
-  },
-  {
-    id: 'prod-pulsera-esclava',
-    sku: 'PUL-003',
-    name: 'Pulsera Esclava Minimal',
-    slug: 'pulsera-esclava-minimal',
-    description: 'Pulsera rígida minimalista fácil de combinar.',
-    materialDetails: 'Acero inoxidable pulido · Diámetro 60mm',
-    categoryId: 'cat-pulseras',
-    costCents: 1550000,
-    retailPriceCents: 2980000,
-    wholesalePriceCents: null,
-    wholesaleMinQty: null,
-    stockQty: 0,
-    minStockQty: 2,
-    isActive: true,
-    images: [],
-    createdBy: 'local-lourdes',
-    updatedBy: 'local-lourdes',
-    createdAt: SEED_TIMESTAMP,
-    updatedAt: SEED_TIMESTAMP,
-  },
-];
+const DEFAULT_ORDERS: Order[] = [];
 
-const DEFAULT_ORDERS: Order[] = [
-  {
-    id: 'ord-seed-1',
-    orderCode: 'PED-DEMO01',
-    source: 'catalog',
-    sellerSlug: 'lourdes',
-    assignedProfileId: 'local-lourdes',
-    customerName: 'Camila R.',
-    customerPhone: '1155553322',
-    deliveryMethod: 'Uber Moto',
-    deliveryAddress: 'Lomas de Tafí',
-    paymentMethod: 'Transferencia bancaria',
-    notes: 'Envío de prueba desde catálogo',
-    status: 'pending',
-    totalCents: 1850000,
-    items: [
-      {
-        id: 'oi-seed-1',
-        productId: 'prod-anillo-regulable',
-        productNameSnapshot: 'Anillo Regulable Acero Blanco',
-        qty: 1,
-        unitPriceCents: 1850000,
-        unitCostCents: 920000,
-      },
-    ],
-    createdBy: null,
-    confirmedBy: null,
-    confirmedAt: null,
-    createdAt: SEED_TIMESTAMP,
-    updatedAt: SEED_TIMESTAMP,
-  },
-  {
-    id: 'ord-seed-2',
-    orderCode: 'VTA-DEMO02',
-    source: 'manual',
-    sellerSlug: 'nahuel',
-    assignedProfileId: 'local-nahuel',
-    customerName: 'Sofía M. (Instagram DM)',
-    customerPhone: '',
-    deliveryMethod: 'Retiro en Lomas de Tafí',
-    deliveryAddress: '',
-    paymentMethod: 'Efectivo',
-    notes: 'Venta directa de ejemplo',
-    status: 'confirmed',
-    totalCents: 1290000,
-    items: [
-      {
-        id: 'oi-seed-2',
-        productId: 'prod-aros-argolla',
-        productNameSnapshot: 'Aros Argolla Acero Lisos',
-        qty: 1,
-        unitPriceCents: 1290000,
-        unitCostCents: 590000,
-      },
-    ],
-    createdBy: 'local-nahuel',
-    confirmedBy: 'local-nahuel',
-    confirmedAt: SEED_TIMESTAMP,
-    createdAt: SEED_TIMESTAMP,
-    updatedAt: SEED_TIMESTAMP,
-  },
-];
+const DEFAULT_EXPENSES: Expense[] = [];
 
-const DEFAULT_EXPENSES: Expense[] = [
-  {
-    id: 'exp-seed-1',
-    category: 'inventory',
-    description: 'Compra inicial lote acero quirúrgico',
-    amountCents: 1850000,
-    expenseDate: '2026-11-26',
-    createdBy: 'local-nahuel',
-    createdByName: 'Nahuel',
-    createdAt: SEED_TIMESTAMP,
-  },
-];
+const DEFAULT_NOTES: PartnerNote[] = [];
 
-const DEFAULT_NOTES: PartnerNote[] = [
-  {
-    id: 'note-seed-1',
-    authorId: 'local-lourdes',
-    authorName: 'Lourdes',
-    message: 'Revisar reposición de Cadena Eslabones Acero antes del viernes.',
-    isPinned: true,
-    createdAt: SEED_TIMESTAMP,
-  },
-];
-
-const DEFAULT_ACTIVITY: ActivityLog[] = [
-  {
-    id: 'act-seed-1',
-    actorId: 'local-lourdes',
-    actorName: 'Lourdes',
-    actionType: 'product_created',
-    summary: 'Cargó Cadena Eslabones Acero (stock inicial: 2)',
-    entityType: 'product',
-    entityId: 'prod-cadena-eslabones',
-    createdAt: SEED_TIMESTAMP,
-  },
-  {
-    id: 'act-seed-2',
-    actorId: 'local-nahuel',
-    actorName: 'Nahuel',
-    actionType: 'product_created',
-    summary: 'Cargó Anillo Regulable Acero Blanco (stock inicial: 6)',
-    entityType: 'product',
-    entityId: 'prod-anillo-regulable',
-    createdAt: SEED_TIMESTAMP,
-  },
-];
+const DEFAULT_ACTIVITY: ActivityLog[] = [];
 
 let migratedToLourdes = false;
 
@@ -396,6 +211,25 @@ function ensureLourdesDefaultsInStorage(): void {
       }
       window.localStorage.setItem(shippingMarkerKey, '1');
     }
+
+    const cleanStartKey = 'grama.local.cleanStart.v1';
+    if (!window.localStorage.getItem(cleanStartKey)) {
+      window.localStorage.removeItem(STORAGE_KEYS.products);
+      window.localStorage.removeItem(STORAGE_KEYS.orders);
+      window.localStorage.removeItem(STORAGE_KEYS.expenses);
+      window.localStorage.removeItem(STORAGE_KEYS.notes);
+      window.localStorage.removeItem(STORAGE_KEYS.activity);
+      window.localStorage.removeItem(STORAGE_KEYS.sessionSlug);
+      window.localStorage.removeItem(STORAGE_KEYS.settings);
+      window.localStorage.removeItem(STORAGE_KEYS.wholesaleCode);
+      window.localStorage.removeItem('grama.public.cart.v1');
+      try {
+        window.sessionStorage.removeItem('grama.wholesale.code.v1');
+      } catch {
+        // Ignore sessionStorage unavailability.
+      }
+      window.localStorage.setItem(cleanStartKey, '1');
+    }
   } catch {
     // Ignore storage migration errors.
   }
@@ -470,6 +304,14 @@ function recordLocalActivity(entry: Omit<ActivityLog, 'id' | 'createdAt'>): void
   writeJson(STORAGE_KEYS.activity, [next, ...current].slice(0, 60));
 }
 
+function loadLocalPinHash(): string {
+  ensureLourdesDefaultsInStorage();
+  const stored = window.localStorage.getItem(STORAGE_KEYS.partnerPinHash);
+  return stored && stored.trim().length > 0
+    ? stored
+    : hashLocalPasscode(DEFAULT_LOCAL_ACCESS_PASSCODE);
+}
+
 function getCurrentLocalActor(): PartnerProfile | null {
   ensureLourdesDefaultsInStorage();
   const slug = window.localStorage.getItem(STORAGE_KEYS.sessionSlug);
@@ -512,17 +354,29 @@ export const localRepository: StoreRepository = {
     throw new Error('El inicio con correo requiere configurar Supabase en .env.local.');
   },
 
-  async signInLocalPartner(sellerSlug: string): Promise<AuthSession> {
+  async signInLocalPartner(sellerSlug: string, accessPin: string): Promise<AuthSession> {
     const partner = loadPartners().find((item) => item.sellerSlug === sellerSlug && item.isActive);
-    if (!partner) {
-      throw new Error(`No se encontró un socio activo para "${sellerSlug}".`);
+    const matchesPin =
+      accessPin.trim().length > 0 && hashLocalPasscode(accessPin) === loadLocalPinHash();
+
+    if (!partner || !matchesPin) {
+      throw new Error('Socio o clave de acceso incorrectos.');
     }
+
     window.localStorage.setItem(STORAGE_KEYS.sessionSlug, partner.sellerSlug);
     return {
       mode: 'local',
       partner,
       email: `${partner.sellerSlug}@modo-local.grama`,
     };
+  },
+
+  async updateLocalAccessPin(nextPin: string): Promise<void> {
+    const clean = nextPin.trim();
+    if (clean.length < 6) {
+      throw new Error('La nueva clave local debe tener al menos 6 caracteres.');
+    }
+    window.localStorage.setItem(STORAGE_KEYS.partnerPinHash, hashLocalPasscode(clean));
   },
 
   async signOut(): Promise<void> {

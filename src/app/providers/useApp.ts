@@ -11,7 +11,7 @@ export interface AppContextValue {
   replenishmentAlertCount: number;
   pendingOrdersCount: number;
   signInWithPassword: (email: string, password: string) => Promise<void>;
-  signInLocalPartner: (sellerSlug: string) => Promise<void>;
+  signInLocalPartner: (sellerSlug: string, accessPin: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshPublicMeta: () => Promise<void>;
   refreshSession: () => Promise<void>;
