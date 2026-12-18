@@ -297,6 +297,21 @@ export function WholesaleCatalogPage() {
       {/* Wholesale products grid */}
       {isLoading ? (
         <p className="text-sm text-muted">Cargando precios mayoristas...</p>
+      ) : products.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-card p-7 text-center space-y-2">
+          <p className="text-sm font-bold">Lista mayorista en preparación</p>
+          <p className="text-xs text-muted">
+            Todavía no hay productos cargados en el catálogo mayorista. Consultanos por WhatsApp
+            para novedades.
+          </p>
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-card p-6 text-center space-y-2">
+          <p className="text-sm font-bold">No encontramos accesorios mayoristas con ese filtro</p>
+          <p className="text-xs text-muted">
+            Probá buscar con otra palabra o seleccionar «Todas» las categorías.
+          </p>
+        </div>
       ) : (
         <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {filteredProducts.map((product) => {

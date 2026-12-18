@@ -385,9 +385,15 @@ export function AdminStockPage() {
 
           {filteredProducts.length === 0 ? (
             <div className="rounded-2xl border border-line bg-card p-6 text-center space-y-2">
-              <p className="text-sm font-bold">No hay accesorios que coincidan</p>
+              <p className="text-sm font-bold">
+                {products.length === 0
+                  ? 'Todavía no cargaste accesorios'
+                  : 'No hay accesorios que coincidan'}
+              </p>
               <p className="text-xs text-muted">
-                Probá limpiar los filtros o cargá tu primera pieza desde el botón «Nueva joya».
+                {products.length === 0
+                  ? 'Tocá «Nueva joya» para subir tu primer producto con foto, precio y stock.'
+                  : 'Probá limpiar los filtros o cargá tu primera pieza desde el botón «Nueva joya».'}
               </p>
             </div>
           ) : (

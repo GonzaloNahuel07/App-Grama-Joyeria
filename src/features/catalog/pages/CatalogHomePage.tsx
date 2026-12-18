@@ -191,6 +191,14 @@ export function CatalogHomePage() {
         >
           {loadError}
         </div>
+      ) : products.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-card p-7 text-center space-y-2">
+          <p className="text-sm font-bold">Catálogo en preparación</p>
+          <p className="text-xs text-muted">
+            Todavía no hay accesorios cargados. Muy pronto vas a ver nuestras piezas disponibles
+            acá.
+          </p>
+        </div>
       ) : filteredProducts.length === 0 ? (
         <div className="rounded-2xl border border-line bg-card p-6 text-center space-y-2">
           <p className="text-sm font-bold">No encontramos accesorios con ese filtro</p>

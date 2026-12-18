@@ -80,22 +80,28 @@ export function PublicLayout() {
               </NavLink>
             ) : null}
           </nav>
-
-          <div className="flex items-center gap-1.5">
-            <Link
-              to="/admin"
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-line/50"
-            >
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Admin
-            </Link>
-          </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-24 md:py-7 md:pb-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-6 md:py-7 md:pb-8">
         <Outlet />
       </main>
+
+      <footer className="border-t border-line/50 px-4 py-4 pb-24 md:pb-5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 text-[11px] text-muted">
+          <span className="truncate">
+            {settings.businessName} · {settings.brandTagline || 'Accesorios seleccionados'}
+          </span>
+          <Link
+            to="/admin"
+            aria-label="Acceso privado"
+            title="Acceso privado"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted/40 transition hover:bg-line/40 hover:text-ink"
+          >
+            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </footer>
 
       <nav
         className={`fixed inset-x-0 bottom-0 z-20 grid border-t border-line bg-card/95 backdrop-blur md:hidden ${
